@@ -1,0 +1,6 @@
+{
+  "name": "TRENDCALLDOOM",
+  "description": "Fast, mobile-first dark cinematic streaming platform for movies, TV shows, web series, and anime with TCD branding and sole-admin publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

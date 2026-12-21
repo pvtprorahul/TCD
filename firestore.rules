@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Sole designated bootstrapped admin email (verified required to prevent spoofing).
+    // Replace this email when finalizing the permanent sole admin account.
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'kumargoodu470@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isSafeAssetUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 500
+        && url.matches('^(https://|/src/assets/images/|/api/media/poster/)[\\S]+$');
+    }
+
+    function isSafePlaybackUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && url.size() <= 500
+        && url.matches('^(https://|/api/media/stream/)[\\S]+$');
+    }
+
+    function isValidGenres(genres) {
+      return genres is list
+        && genres.size() >= 1
+        && genres.size() <= 5
+        && genres[0] is string
+        && genres[0].size() >= 1
+        && genres[0].size() <= 32;
+    }
+
+    function isValidMovie(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 1200
+        && data.category in ['movie', 'tv_show', 'web_series', 'anime']
+        && data.isPremium is bool
+        && (!('accessTier' in data) || data.accessTier in ['free', 'premium', 'exclusive_999'])
+        && data.isFeatured is bool
+        && data.isPublished is bool
+        && data.language in ['EN', 'HI', 'BOTH']
+        && isValidGenres(data.genres)
+        && data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2035
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 32
+        && (data.rating is int || data.rating is float) && data.rating >= 0 && data.rating <= 10
+        && data.quality in ['HD', '4K', 'CAM']
+        && isSafeAssetUrl(data.posterUrl)
+        && (!('backdropUrl' in data) || isSafeAssetUrl(data.backdropUrl))
+        && isSafePlaybackUrl(data.embedUrl)
+        && data.embedProvider in ['youtube', 'drive', 'iframe', 'upload']
+        && (!('mediaSource' in data) || data.mediaSource in ['youtube', 'drive', 'iframe', 'upload'])
+        && (!('videoUrl' in data) || isSafePlaybackUrl(data.videoUrl))
+        && (!('trailerUrl' in data) || isSafePlaybackUrl(data.trailerUrl))
+        && (!('videoFileId' in data) || isValidId(data.videoFileId))
+        && (!('trailerFileId' in data) || isValidId(data.trailerFileId))
+        && (!('posterFileId' in data) || isValidId(data.posterFileId))
+        && (!('videoSizeBytes' in data) || ((data.videoSizeBytes is int || data.videoSizeBytes is float) && data.videoSizeBytes >= 0 && data.videoSizeBytes <= 10737418240))
+        && (!('videoMimeType' in data) || (data.videoMimeType is string && data.videoMimeType.size() <= 64))
+        && (!('cast' in data) || (data.cast is string && data.cast.size() <= 240))
+        && (!('imdbId' in data) || (data.imdbId is string && data.imdbId.size() <= 20 && data.imdbId.matches('^tt[0-9]{5,12}$')))
+        && (!('tmdbId' in data) || (data.tmdbId is string && data.tmdbId.size() <= 20 && data.tmdbId.matches('^[0-9]{1,12}$')))
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, targetUid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == targetUid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidViewerProfile(data, targetUid) {
+      return data.uid is string && data.uid == targetUid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.preferredLanguage in ['EN', 'HI']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserDirectory(data, targetUid) {
+      return data.uid is string && data.uid == targetUid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.preferredLanguage in ['EN', 'HI']
+        && data.emailVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- /movies/{movieId} ---
+    match /movies/{movieId} {
+      // Viewers can read published titles; sole admin can also read drafts.
+      allow get: if isValidId(movieId) && (resource.data.isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+
+      // Strictly sole verified admin write access
+      allow create: if isSignedIn()
+        && isValidId(movieId)
+        && isValidMovie(incoming())
+        && incoming().keys().hasAll([
+          'title', 'synopsis', 'category', 'isPremium', 'isFeatured', 'isPublished',
+          'language', 'genres', 'releaseYear', 'duration', 'rating', 'quality',
+          'posterUrl', 'embedUrl', 'embedProvider', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'synopsis', 'category', 'isPremium', 'accessTier', 'isFeatured', 'isPublished',
+          'language', 'genres', 'releaseYear', 'duration', 'rating', 'quality',
+          'posterUrl', 'backdropUrl', 'embedUrl', 'embedProvider', 'mediaSource',
+          'videoUrl', 'trailerUrl', 'videoFileId', 'trailerFileId', 'posterFileId',
+          'videoSizeBytes', 'videoMimeType', 'cast', 'imdbId', 'tmdbId',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(movieId)
+        && isValidMovie(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action: Edit movie metadata and media references
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'synopsis', 'category', 'isPremium', 'accessTier', 'isFeatured', 'isPublished',
+            'language', 'genres', 'releaseYear', 'duration', 'rating', 'quality',
+            'posterUrl', 'backdropUrl', 'embedUrl', 'embedProvider', 'mediaSource',
+            'videoUrl', 'trailerUrl', 'videoFileId', 'trailerFileId', 'posterFileId',
+            'videoSizeBytes', 'videoMimeType', 'cast', 'imdbId', 'tmdbId', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(movieId) && isAdmin();
+    }
+
+    // --- /admins/{uid} ---
+    match /admins/{uid} {
+      // Users may only check whether their own UID holds an admin record
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+
+      // Only the bootstrapped verified admin email can manage admin registry
+      allow create: if isValidId(uid)
+        && isBootstrappedAdmin()
+        && isValidAdminRecord(incoming(), uid)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(uid) && isBootstrappedAdmin();
+    }
+
+    // --- /users/{uid}/private/profile ---
+    match /users/{uid}/private/{docId} {
+      allow get: if isValidId(uid) && docId == 'profile' && (isOwner(uid) || isAdmin());
+      allow list: if false;
+
+      allow create: if isValidId(uid)
+        && docId == 'profile'
+        && isVerified()
+        && isOwner(uid)
+        && isValidViewerProfile(incoming(), uid)
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(uid)
+        && docId == 'profile'
+        && isVerified()
+        && isOwner(uid)
+        && isValidViewerProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt']);
+
+      allow delete: if isValidId(uid) && docId == 'profile' && isOwner(uid);
+    }
+
+    // --- /user_directory/{uid} (Non-PII directory strictly readable/listable by sole admin) ---
+    match /user_directory/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid)
+        && isVerified()
+        && isOwner(uid)
+        && isValidUserDirectory(incoming(), uid)
+        && incoming().keys().hasAll(['uid', 'displayName', 'preferredLanguage', 'emailVerified', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'emailVerified', 'createdAt', 'updatedAt'])
+        && incoming().emailVerified == request.auth.token.email_verified
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(uid)
+        && isVerified()
+        && isOwner(uid)
+        && isValidUserDirectory(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'emailVerified', 'updatedAt']);
+
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+  }
+}

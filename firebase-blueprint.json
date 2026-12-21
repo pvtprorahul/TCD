@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "Catalog entry for a movie, TV show, web series, or anime streamed via safe embed URL or direct uploaded media.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display title of the movie or series."
+        },
+        "synopsis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Short description shown on the detail and playback view."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["movie", "tv_show", "web_series", "anime"],
+          "description": "Top-level media category."
+        },
+        "isPremium": {
+          "type": "boolean",
+          "description": "Marks title for the Premium showcase tab."
+        },
+        "accessTier": {
+          "type": "string",
+          "enum": ["free", "premium", "exclusive_999"],
+          "description": "Monetization tier: free viewer login, any ₹99+ plan, or ₹999 exclusive unlock / VIP."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Highlights title in the homepage diagonal-split hero banner."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Controls public catalog visibility."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["EN", "HI", "BOTH"],
+          "description": "Audio or subtitle language availability."
+        },
+        "genres": {
+          "type": "array",
+          "description": "Up to 5 short genre labels (e.g., Action, Drama)."
+        },
+        "releaseYear": {
+          "type": "number",
+          "description": "Four-digit release year between 1900 and 2035."
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Runtime or episode summary string (e.g., 132 min or S1 · 8 Eps)."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Audience score from 0 to 10."
+        },
+        "quality": {
+          "type": "string",
+          "enum": ["HD", "4K", "CAM"],
+          "description": "Playback resolution tag."
+        },
+        "posterUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https://|/src/assets/images/|/api/media/poster/)[\\S]+$",
+          "description": "Safe HTTPS image URL, bundled poster asset path, or uploaded poster media path."
+        },
+        "backdropUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https://|/src/assets/images/|/api/media/poster/)[\\S]+$",
+          "description": "Optional widescreen HTTPS backdrop URL, bundled asset path, or uploaded poster path."
+        },
+        "embedUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https://|/api/media/stream/)[\\S]+$",
+          "description": "Normalized safe HTTPS iframe embed URL or direct uploaded media stream path."
+        },
+        "embedProvider": {
+          "type": "string",
+          "enum": ["youtube", "drive", "iframe", "upload"],
+          "description": "Detected playback provider."
+        },
+        "mediaSource": {
+          "type": "string",
+          "enum": ["youtube", "drive", "iframe", "upload"],
+          "description": "Origin type of the primary video playback source."
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https://|/api/media/stream/)[\\S]+$",
+          "description": "Optional direct uploaded video stream path or HTTPS video URL."
+        },
+        "trailerUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(https://|/api/media/stream/)[\\S]+$",
+          "description": "Optional free trailer embed URL or uploaded video clip path."
+        },
+        "videoFileId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Server media identifier for uploaded full-length movie cleanup."
+        },
+        "trailerFileId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Server media identifier for uploaded trailer cleanup."
+        },
+        "posterFileId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Server media identifier for uploaded poster cleanup."
+        },
+        "videoSizeBytes": {
+          "type": "number",
+          "description": "Optional file size in bytes of uploaded video."
+        },
+        "videoMimeType": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional MIME type of uploaded video."
+        },
+        "cast": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional comma-separated lead cast names."
+        },
+        "imdbId": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^tt[0-9]{5,12}$",
+          "description": "Optional IMDb identifier (e.g., tt0468569) for live poster fallback."
+        },
+        "tmdbId": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{1,12}$",
+          "description": "Optional TMDb numeric identifier stored as string for live poster fallback."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the sole admin who created this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every edit."
+        }
+      },
+      "required": [
+        "title",
+        "synopsis",
+        "category",
+        "isPremium",
+        "isFeatured",
+        "isPublished",
+        "language",
+        "genres",
+        "releaseYear",
+        "duration",
+        "rating",
+        "quality",
+        "posterUrl",
+        "embedUrl",
+        "embedProvider",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Protected record granting sole-administrator permissions to a verified account UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "ViewerProfile": {
+      "title": "ViewerProfile",
+      "description": "PII-isolated private profile stored under the authenticated viewer UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["EN", "HI"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Non-PII directory entry strictly listable by the sole admin for user management.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["EN", "HI"]
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredLanguage", "emailVerified", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Catalog entries for TRENDCALLDOOM. Published items sync live to viewers; only the sole verified admin may create, edit, delete, or read drafts."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Single-admin access registry. Clients may only read their own record; only the bootstrapped verified admin email can write."
+    },
+    "/users/{uid}/private/profile": {
+      "schema": { "$ref": "#/entities/ViewerProfile" },
+      "description": "Private PII-isolated viewer profile. Strictly accessible only by the matching owner UID (verified) or the sole admin."
+    },
+    "/user_directory/{uid}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Non-PII registered viewer directory strictly listable by the sole admin for Users & Access console."
+    }
+  }
+}

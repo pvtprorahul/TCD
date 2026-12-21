@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Firebase Cloud Storage Security Rules for TRENDCALLDOOM
+// Paste into Firebase Console -> Storage -> Rules (project: upheld-fountain-znzsc).
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'kumargoodu470@gmail.com';
+    }
+
+    // Uploaded poster artwork (public read for catalog cards)
+    match /posters/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
+    // Uploaded 16:9 Hero banner artwork (public read for home carousel)
+    match /banners/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
+    // Uploaded free trailers (public read for preview playback)
+    match /trailers/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.size <= 500 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|webm|quicktime|x-m4v)');
+      allow delete: if isAdmin();
+    }
+
+    // Uploaded full movies (streaming URLs only issued to authorized app viewers)
+    match /videos/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|webm|quicktime|x-m4v)');
+      allow delete: if isAdmin();
+    }
+  }
+}

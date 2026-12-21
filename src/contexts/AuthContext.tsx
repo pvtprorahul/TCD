@@ -1,0 +1,224 @@
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { DESIGNATED_ADMIN_EMAIL } from '../lib/constants';
+import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
+import type { UILanguage } from '../lib/types';
+
+interface AuthContextValue {
+  user: User | null;
+  authReady: boolean;
+  isAdmin: boolean;
+  adminChecked: boolean;
+  signInWithGoogle: () => Promise<User>;
+  signInWithEmail: (email: string, password: string) => Promise<User>;
+  signUpWithEmail: (displayName: string, email: string, password: string) => Promise<User>;
+  logOut: () => Promise<void>;
+  syncPreferredLanguage: (lang: UILanguage) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
+
+  const checkAdminRole = useCallback(async (currentUser: User | null): Promise<boolean> => {
+    if (!currentUser) {
+      setIsAdmin(false);
+      setAdminChecked(true);
+      return false;
+    }
+
+    // Admin access strictly requires a verified email to prevent spoofing
+    if (!currentUser.emailVerified) {
+      setIsAdmin(false);
+      setAdminChecked(true);
+      return false;
+    }
+
+    const emailMatches =
+      (currentUser.email ?? '').toLowerCase() === DESIGNATED_ADMIN_EMAIL.toLowerCase();
+
+    if (emailMatches) {
+      setIsAdmin(true);
+      setAdminChecked(true);
+      return true;
+    }
+
+    try {
+      const snap = await getDoc(doc(db, 'admins', currentUser.uid));
+      const allowed = snap.exists();
+      setIsAdmin(allowed);
+      setAdminChecked(true);
+      return allowed;
+    } catch {
+      setIsAdmin(false);
+      setAdminChecked(true);
+      return false;
+    }
+  }, []);
+
+  const ensureViewerProfile = useCallback(async (currentUser: User, preferredLanguage: UILanguage = 'EN') => {
+    // Firestore rules require verified email for profile writes; skip silently for unverified email sign-ups
+    if (!currentUser.emailVerified || !currentUser.email) return;
+
+    const path = `users/${currentUser.uid}/private/profile`;
+    try {
+      const profileRef = doc(db, 'users', currentUser.uid, 'private', 'profile');
+      const existingSnap = await getDoc(profileRef);
+      const safeName = (currentUser.displayName || currentUser.email.split('@')[0] || 'Viewer').slice(0, 80);
+
+      if (!existingSnap.exists()) {
+        await setDoc(profileRef, {
+          uid: currentUser.uid,
+          displayName: safeName,
+          email: currentUser.email,
+          preferredLanguage,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // Sync non-PII directory record (strictly listable only by sole admin)
+      const dirRef = doc(db, 'user_directory', currentUser.uid);
+      const dirSnap = await getDoc(dirRef);
+      if (!dirSnap.exists()) {
+        await setDoc(dirRef, {
+          uid: currentUser.uid,
+          displayName: safeName,
+          preferredLanguage,
+          emailVerified: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      // Log via structured handler without blocking viewer playback
+      try {
+        handleFirestoreError(error, OperationType.WRITE, path);
+      } catch {
+        // Non-fatal for playback flow
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    testConnection();
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      setAdminChecked(false);
+      await checkAdminRole(nextUser);
+      if (nextUser && nextUser.emailVerified) {
+        void ensureViewerProfile(nextUser);
+      }
+    });
+    return unsubscribe;
+  }, [checkAdminRole, ensureViewerProfile]);
+
+  const signInWithGoogle = useCallback(async (): Promise<User> => {
+    const result = await signInWithPopup(auth, googleProvider);
+    await checkAdminRole(result.user);
+    void ensureViewerProfile(result.user);
+    return result.user;
+  }, [checkAdminRole, ensureViewerProfile]);
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<User> => {
+      const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+      await checkAdminRole(result.user);
+      if (result.user.emailVerified) {
+        void ensureViewerProfile(result.user);
+      }
+      return result.user;
+    },
+    [checkAdminRole, ensureViewerProfile],
+  );
+
+  const signUpWithEmail = useCallback(
+    async (displayName: string, email: string, password: string): Promise<User> => {
+      const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const trimmedName = displayName.trim().slice(0, 80);
+      if (trimmedName) {
+        await updateProfile(result.user, { displayName: trimmedName });
+      }
+      try {
+        await sendEmailVerification(result.user);
+      } catch {
+        // Verification email delivery may fail in restricted environments; account remains usable for viewing
+      }
+      await checkAdminRole(result.user);
+      return result.user;
+    },
+    [checkAdminRole],
+  );
+
+  const logOut = useCallback(async () => {
+    await signOut(auth);
+    setIsAdmin(false);
+  }, []);
+
+  const syncPreferredLanguage = useCallback(async (lang: UILanguage) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.emailVerified || !currentUser.email) return;
+    const profileRef = doc(db, 'users', currentUser.uid, 'private', 'profile');
+    try {
+      const snap = await getDoc(profileRef);
+      if (!snap.exists()) {
+        await ensureViewerProfile(currentUser, lang);
+        return;
+      }
+      const currentName = (snap.data()?.displayName as string) || currentUser.displayName || 'Viewer';
+      await setDoc(
+        profileRef,
+        {
+          uid: currentUser.uid,
+          displayName: currentName.slice(0, 80),
+          email: currentUser.email,
+          preferredLanguage: lang,
+          createdAt: snap.data()?.createdAt ?? serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } catch {
+      // Ignore profile sync error when user just toggled language UI
+    }
+  }, [ensureViewerProfile]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        authReady,
+        isAdmin,
+        adminChecked,
+        signInWithGoogle,
+        signInWithEmail,
+        signUpWithEmail,
+        logOut,
+        syncPreferredLanguage,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
