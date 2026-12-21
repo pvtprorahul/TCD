@@ -67,8 +67,8 @@ export function SmartPoster({
 
   if (failed || !resolvedSrc) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1b1e23] to-[#0e1013] p-4 text-center">
-        <Film className="mb-2 h-8 w-8 text-[#c8f31d]/70" />
+      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#140808] to-[#0e1013] p-4 text-center">
+        <Film className="mb-2 h-8 w-8 text-[#C81D1A]/70" />
         <span className="line-clamp-2 font-display text-sm font-semibold text-white/90">
           {title}
         </span>

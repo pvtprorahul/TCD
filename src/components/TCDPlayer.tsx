@@ -1176,7 +1176,7 @@ export function TCDPlayer({
       label: networkInfo.downlinkMbps
         ? `Fast · ${networkInfo.downlinkMbps.toFixed(0)} Mbps`
         : 'Fast HD',
-      color: 'text-[#c8f31d]',
+      color: 'text-[#C81D1A]',
       offline: false,
     };
   }, [networkInfo]);
@@ -1331,8 +1331,8 @@ export function TCDPlayer({
           className="tcd-fade-in pointer-events-none absolute inset-y-0 left-0 flex w-[36%] items-center justify-center rounded-r-full bg-white/10 backdrop-blur-[1px]"
         >
           <div className="flex flex-col items-center gap-1 text-white drop-shadow">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0b0c0e]/75 ring-1 ring-[#c8f31d]/70">
-              <RotateCcw className="h-6 w-6 text-[#c8f31d]" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/75 ring-1 ring-[#C81D1A]/70">
+              <RotateCcw className="h-6 w-6 text-[#C81D1A]" />
             </div>
             <span className="font-display text-xs font-bold tabular-nums sm:text-sm">
               -{skipFlash.seconds}s
@@ -1346,8 +1346,8 @@ export function TCDPlayer({
           className="tcd-fade-in pointer-events-none absolute inset-y-0 right-0 flex w-[36%] items-center justify-center rounded-l-full bg-white/10 backdrop-blur-[1px]"
         >
           <div className="flex flex-col items-center gap-1 text-white drop-shadow">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0b0c0e]/75 ring-1 ring-[#c8f31d]/70">
-              <RotateCw className="h-6 w-6 text-[#c8f31d]" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/75 ring-1 ring-[#C81D1A]/70">
+              <RotateCw className="h-6 w-6 text-[#C81D1A]" />
             </div>
             <span className="font-display text-xs font-bold tabular-nums sm:text-sm">
               +{skipFlash.seconds}s
@@ -1369,7 +1369,7 @@ export function TCDPlayer({
           }`}
         >
           <p
-            className={`max-w-[88%] whitespace-pre-line rounded-lg bg-[#0b0c0e]/82 px-3 py-1 text-center font-sans leading-snug font-medium text-white shadow-lg backdrop-blur-[2px] ${
+            className={`max-w-[88%] whitespace-pre-line rounded-lg bg-[#000000]/82 px-3 py-1 text-center font-sans leading-snug font-medium text-white shadow-lg backdrop-blur-[2px] ${
               isFullscreen
                 ? 'text-sm sm:text-base md:text-lg'
                 : 'text-[11px] sm:text-sm md:text-[15px]'
@@ -1383,11 +1383,11 @@ export function TCDPlayer({
       {/* Smart Buffering Spinner & Stall Status */}
       {buffering && !errorText && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0b0c0e]/80 ring-1 ring-white/10 backdrop-blur-sm sm:h-14 sm:w-14">
-            <Loader2 className="h-6 w-6 animate-spin text-[#c8f31d] sm:h-7 sm:w-7" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/80 ring-1 ring-white/10 backdrop-blur-sm sm:h-14 sm:w-14">
+            <Loader2 className="h-6 w-6 animate-spin text-[#C81D1A] sm:h-7 sm:w-7" />
           </div>
           {stalledNotice && (
-            <p className="rounded-full bg-[#0b0c0e]/80 px-3 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm sm:text-xs">
+            <p className="rounded-full bg-[#000000]/80 px-3 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm sm:text-xs">
               {stalledNotice}
             </p>
           )}
@@ -1398,7 +1398,7 @@ export function TCDPlayer({
       {!errorText && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute right-3 bottom-3 z-10 flex items-center gap-1.5 rounded bg-[#0b0c0e]/45 px-2 py-0.5 backdrop-blur-[2px] transition-transform duration-300 ease-out sm:right-4 sm:bottom-4 ${
+          className={`pointer-events-none absolute right-3 bottom-3 z-10 flex items-center gap-1.5 rounded bg-[#000000]/45 px-2 py-0.5 backdrop-blur-[2px] transition-transform duration-300 ease-out sm:right-4 sm:bottom-4 ${
             showControls
               ? isFullscreen
                 ? '-translate-y-[76px] sm:-translate-y-[72px]'
@@ -1407,7 +1407,7 @@ export function TCDPlayer({
           }`}
         >
           <span className="font-display text-[11px] font-extrabold tracking-[0.14em] text-white/80 sm:text-xs">
-            T<span className="text-[#c8f31d]/90">C</span>D
+            T<span className="text-[#C81D1A]/90">C</span>D
           </span>
         </div>
       )}
@@ -1417,12 +1417,12 @@ export function TCDPlayer({
         <div
           role="alert"
           data-tcd-control="true"
-          className="tcd-slide-down absolute top-3 right-3 left-3 z-40 mx-auto max-w-lg rounded-xl border border-[#c8f31d]/45 bg-[#141619]/96 px-3.5 py-2.5 text-left shadow-2xl backdrop-blur-md sm:top-4"
+          className="tcd-slide-down absolute top-3 right-3 left-3 z-40 mx-auto max-w-lg rounded-xl border border-[#C81D1A]/45 bg-[#0a0404]/96 px-3.5 py-2.5 text-left shadow-2xl backdrop-blur-md sm:top-4"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#c8f31d]" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C81D1A]" />
             <div className="min-w-0 flex-1">
-              <p className="font-display text-[11px] font-bold tracking-wide text-[#c8f31d]">
+              <p className="font-display text-[11px] font-bold tracking-wide text-[#C81D1A]">
                 TCD Codec Helper
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-[#e5e7eb] sm:text-xs">
@@ -1445,9 +1445,9 @@ export function TCDPlayer({
       {errorText && (
         <div
           data-tcd-control="true"
-          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#0b0c0e]/92 px-4 text-center"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#000000]/92 px-4 text-center"
         >
-          <AlertCircle className="h-8 w-8 text-[#c8f31d]" />
+          <AlertCircle className="h-8 w-8 text-[#C81D1A]" />
           <p className="font-display text-sm font-bold text-white sm:text-base">
             {isCodecError ? 'Codec Not Supported in This Browser' : 'Video temporarily unavailable'}
           </p>
@@ -1458,7 +1458,7 @@ export function TCDPlayer({
                 href={safeExternalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#c8f31d] px-5 text-xs font-bold text-[#0b0c0e] transition-colors hover:bg-[#d7ff36]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#C81D1A] px-5 text-xs font-bold text-white transition-colors hover:bg-[#E02420]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Open Direct Stream</span>
@@ -1479,8 +1479,8 @@ export function TCDPlayer({
               }}
               className={`min-h-[44px] rounded-full px-6 text-xs font-bold transition-colors ${
                 safeExternalUrl
-                  ? 'border border-white/35 text-white hover:border-[#c8f31d] hover:text-[#c8f31d]'
-                  : 'bg-[#c8f31d] text-[#0b0c0e] hover:bg-[#d7ff36]'
+                  ? 'border border-white/35 text-white hover:border-[#C81D1A] hover:text-[#C81D1A]'
+                  : 'bg-[#C81D1A] text-white hover:bg-[#E02420]'
               }`}
             >
               Retry
@@ -1489,7 +1489,7 @@ export function TCDPlayer({
               <button
                 type="button"
                 onClick={onWatchTrailer}
-                className="min-h-[44px] rounded-full border border-white/35 px-5 text-xs font-semibold text-white transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d]"
+                className="min-h-[44px] rounded-full border border-white/35 px-5 text-xs font-semibold text-white transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A]"
               >
                 Watch Trailer
               </button>
@@ -1507,13 +1507,13 @@ export function TCDPlayer({
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-display text-xs font-semibold text-white sm:text-sm">
+              <span className="truncate font-display text-sm font-extrabold uppercase tracking-[0.04em] text-white sm:text-base">
                 {title}
                 {isTrailer ? ' (Trailer)' : ''}
               </span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 text-[10px] font-medium tabular-nums text-white/80 sm:text-[11px]">
+            <div className="flex shrink-0 items-center gap-2 text-[10px] font-medium tabular-nums text-white/85 sm:text-[11px]">
               <span className={`inline-flex items-center gap-1 ${networkBadge.color}`}>
                 {networkBadge.offline ? (
                   <WifiOff className="h-3 w-3 shrink-0" />
@@ -1522,12 +1522,12 @@ export function TCDPlayer({
                 )}
                 <span className="hidden sm:inline">{networkBadge.label}</span>
               </span>
-              <span aria-hidden="true" className="hidden text-white/30 sm:inline">
+              <span aria-hidden="true" className="hidden text-[#6B0B0A] sm:inline">
                 ·
               </span>
-              <span className="hidden text-white/75 sm:inline">
+              <span className="tcd-display-label hidden text-xs text-[#C81D1A] sm:inline">
                 {activeModeMeta.shortLabel}
-                {bufferedAheadSec > 0 ? ` · +${bufferedAheadSec}s buf` : ''}
+                {bufferedAheadSec > 0 ? ` · +${bufferedAheadSec}s` : ''}
               </span>
             </div>
           </div>
@@ -1546,7 +1546,7 @@ export function TCDPlayer({
             data-tcd-control="true"
             onClick={() => skipBy(-SKIP_SECONDS)}
             aria-label="Back 10 seconds"
-            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#0b0c0e]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#0b0c0e]/90 hover:text-[#c8f31d] sm:h-12 sm:w-12 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#000000]/90 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1556,9 +1556,10 @@ export function TCDPlayer({
           <button
             type="button"
             data-tcd-control="true"
+            data-spark="strong"
             onClick={togglePlay}
             aria-label={playing ? 'Pause' : 'Play'}
-            className={`flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#c8f31d] bg-[#0b0c0e]/75 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#c8f31d] hover:text-[#0b0c0e] sm:h-16 sm:w-16 ${
+            className={`tcd-play-pulse flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C81D1A] bg-[#000000]/80 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#C81D1A] hover:text-white sm:h-16 sm:w-16 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1574,7 +1575,7 @@ export function TCDPlayer({
             data-tcd-control="true"
             onClick={() => skipBy(SKIP_SECONDS)}
             aria-label="Forward 10 seconds"
-            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#0b0c0e]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#0b0c0e]/90 hover:text-[#c8f31d] sm:h-12 sm:w-12 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#000000]/90 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1593,18 +1594,18 @@ export function TCDPlayer({
         >
           {/* Responsive Scrubber Track with Buffered Progress */}
           <div className="relative flex h-6 items-center">
-            <div className="h-1 w-full overflow-hidden rounded-full bg-white/25 transition-all sm:h-1.5">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all sm:h-1.5">
               <div
-                className="h-full bg-white/45 transition-[width] duration-200"
+                className="h-full bg-[#6B0B0A] transition-[width] duration-200"
                 style={{ width: `${bufferedPct}%` }}
               />
             </div>
             <div
-              className="pointer-events-none absolute left-0 h-1 rounded-full bg-[#c8f31d] sm:h-1.5"
+              className="pointer-events-none absolute left-0 h-1 rounded-full bg-[#C81D1A] sm:h-1.5"
               style={{ width: `${progressPct}%` }}
             />
             <div
-              className={`pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[#c8f31d] shadow transition-transform duration-150 ${
+              className={`pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[#C81D1A] ring-2 ring-white/80 shadow transition-transform duration-150 ${
                 scrubbing ? 'scale-125' : 'scale-100'
               }`}
               style={{ left: `${progressPct}%` }}
@@ -1631,7 +1632,7 @@ export function TCDPlayer({
                 type="button"
                 onClick={togglePlay}
                 aria-label={playing ? 'Pause' : 'Play'}
-                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#c8f31d] sm:min-h-[42px] sm:min-w-[42px]"
+                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#C81D1A] sm:min-h-[42px] sm:min-w-[42px]"
               >
                 {playing ? (
                   <Pause className="h-4.5 w-4.5 fill-current" />
@@ -1644,7 +1645,7 @@ export function TCDPlayer({
                 type="button"
                 onClick={toggleMute}
                 aria-label={muted ? 'Unmute' : 'Mute'}
-                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#c8f31d] sm:min-h-[42px] sm:min-w-[42px]"
+                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#C81D1A] sm:min-h-[42px] sm:min-w-[42px]"
               >
                 {muted || volume === 0 ? (
                   <VolumeX className="h-4.5 w-4.5" />
@@ -1661,7 +1662,7 @@ export function TCDPlayer({
                 value={muted ? 0 : volume}
                 aria-label="Volume"
                 onChange={(e) => handleVolumeChange(Number.parseFloat(e.target.value))}
-                className="hidden h-1 w-16 cursor-pointer accent-[#c8f31d] md:block lg:w-20"
+                className="hidden h-1 w-16 cursor-pointer accent-[#C81D1A] md:block lg:w-20"
               />
 
               <span className="ml-0.5 truncate text-[11px] font-medium tabular-nums text-white/90 sm:ml-1.5 sm:text-xs">
@@ -1686,7 +1687,7 @@ export function TCDPlayer({
                   revealControls(false);
                 }}
                 aria-label="Stream quality mode"
-                className="hidden min-h-[34px] items-center gap-1 rounded-md border border-white/20 bg-[#0b0c0e]/70 px-2 text-[11px] font-bold tabular-nums text-white/95 transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d] sm:inline-flex"
+                className="hidden min-h-[34px] items-center gap-1 rounded-md border border-white/20 bg-[#000000]/70 px-2 text-[11px] font-bold tabular-nums text-white/95 transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:inline-flex"
               >
                 <span>{activeModeMeta.shortLabel}</span>
               </button>
@@ -1699,15 +1700,15 @@ export function TCDPlayer({
                 aria-pressed={activeSubtitleIndex !== null}
                 className={`relative flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 sm:min-h-[42px] sm:min-w-[42px] ${
                   activeSubtitleIndex !== null
-                    ? 'text-[#c8f31d]'
-                    : 'text-white/85 hover:text-[#c8f31d]'
+                    ? 'text-[#C81D1A]'
+                    : 'text-white/85 hover:text-[#C81D1A]'
                 }`}
               >
                 <Subtitles className="h-4.5 w-4.5" />
                 {activeSubtitleIndex !== null && (
                   <span
                     aria-hidden="true"
-                    className="absolute right-2.5 bottom-1.5 left-2.5 h-[2px] rounded-full bg-[#c8f31d]"
+                    className="absolute right-2.5 bottom-1.5 left-2.5 h-[2px] rounded-full bg-[#C81D1A]"
                   />
                 )}
               </button>
@@ -1728,8 +1729,8 @@ export function TCDPlayer({
                 }}
                 aria-label="Player settings"
                 aria-expanded={settingsOpen}
-                className={`flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:bg-white/10 hover:text-[#c8f31d] sm:min-h-[42px] sm:min-w-[42px] ${
-                  settingsOpen ? 'rotate-45 text-[#c8f31d]' : 'text-white'
+                className={`flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:bg-white/10 hover:text-[#C81D1A] sm:min-h-[42px] sm:min-w-[42px] ${
+                  settingsOpen ? 'rotate-45 text-[#C81D1A]' : 'text-white'
                 }`}
               >
                 <Settings className="h-4.5 w-4.5" />
@@ -1740,7 +1741,7 @@ export function TCDPlayer({
                 <div
                   role="menu"
                   aria-label="Player settings menu"
-                  className="tcd-slide-down absolute right-0 bottom-12 z-30 w-68 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#24282e] bg-[#141619]/98 text-xs text-white shadow-2xl backdrop-blur-md"
+                  className="tcd-slide-down absolute right-0 bottom-12 z-30 w-68 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#2a1111] bg-[#0a0404]/98 text-xs text-white shadow-2xl backdrop-blur-md"
                 >
                   {settingsView === 'root' && (
                     <div className="py-1.5">
@@ -1750,7 +1751,7 @@ export function TCDPlayer({
                         className="flex min-h-[42px] w-full items-center justify-between px-3.5 text-left transition-colors hover:bg-white/5"
                       >
                         <span className="inline-flex items-center gap-2 font-semibold text-white/95">
-                          <Languages className="h-3.5 w-3.5 text-[#c8f31d]" />
+                          <Languages className="h-3.5 w-3.5 text-[#C81D1A]" />
                           Audio Track
                         </span>
                         <span className="inline-flex max-w-[110px] items-center gap-1 font-medium text-[#9ca3af]">
@@ -1765,7 +1766,7 @@ export function TCDPlayer({
                         className="flex min-h-[42px] w-full items-center justify-between px-3.5 text-left transition-colors hover:bg-white/5"
                       >
                         <span className="inline-flex items-center gap-2 font-semibold text-white/95">
-                          <Subtitles className="h-3.5 w-3.5 text-[#c8f31d]" />
+                          <Subtitles className="h-3.5 w-3.5 text-[#C81D1A]" />
                           Subtitles / CC
                         </span>
                         <span className="inline-flex max-w-[110px] items-center gap-1 font-medium text-[#9ca3af]">
@@ -1780,7 +1781,7 @@ export function TCDPlayer({
                         className="flex min-h-[42px] w-full items-center justify-between px-3.5 text-left transition-colors hover:bg-white/5"
                       >
                         <span className="inline-flex items-center gap-2 font-semibold text-white/95">
-                          <SlidersHorizontal className="h-3.5 w-3.5 text-[#c8f31d]" />
+                          <SlidersHorizontal className="h-3.5 w-3.5 text-[#C81D1A]" />
                           Quality / Mode
                         </span>
                         <span className="inline-flex items-center gap-1 font-medium text-[#9ca3af]">
@@ -1795,7 +1796,7 @@ export function TCDPlayer({
                         className="flex min-h-[42px] w-full items-center justify-between px-3.5 text-left transition-colors hover:bg-white/5"
                       >
                         <span className="inline-flex items-center gap-2 font-semibold text-white/95">
-                          <Gauge className="h-3.5 w-3.5 text-[#c8f31d]" />
+                          <Gauge className="h-3.5 w-3.5 text-[#C81D1A]" />
                           Playback Speed
                         </span>
                         <span className="inline-flex items-center gap-1 font-medium tabular-nums text-[#9ca3af]">
@@ -1804,7 +1805,7 @@ export function TCDPlayer({
                         </span>
                       </button>
 
-                      <div className="mt-1 border-t border-[#24282e] px-3.5 pt-2.5 pb-1.5 text-[11px] text-[#9ca3af]">
+                      <div className="mt-1 border-t border-[#2a1111] px-3.5 pt-2.5 pb-1.5 text-[11px] text-[#9ca3af]">
                         <div className="flex items-center justify-between gap-2 tabular-nums">
                           <span>Network</span>
                           <span className={`font-semibold ${networkBadge.color}`}>
@@ -1824,9 +1825,9 @@ export function TCDPlayer({
                       <button
                         type="button"
                         onClick={() => setSettingsView('root')}
-                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#24282e] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
+                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#2a1111] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
                       >
-                        <ChevronLeft className="h-4 w-4 text-[#c8f31d]" />
+                        <ChevronLeft className="h-4 w-4 text-[#C81D1A]" />
                         <span>Audio Track (Dual Audio)</span>
                       </button>
 
@@ -1839,23 +1840,23 @@ export function TCDPlayer({
                               onClick={() => handleSelectAudioTrack(track.id)}
                               className={`flex min-h-[42px] w-full items-center justify-between gap-2 px-3.5 text-left font-semibold transition-colors ${
                                 track.enabled
-                                  ? 'bg-[#c8f31d]/12 text-[#c8f31d]'
+                                  ? 'bg-[#C81D1A]/12 text-[#C81D1A]'
                                   : 'text-white/90 hover:bg-white/5'
                               }`}
                             >
                               <span className="truncate">{track.label}</span>
-                              {track.enabled && <Check className="h-4 w-4 shrink-0 text-[#c8f31d]" />}
+                              {track.enabled && <Check className="h-4 w-4 shrink-0 text-[#C81D1A]" />}
                             </button>
                           ))}
                           {audioTracks.length === 1 && (
-                            <p className="border-t border-[#24282e] px-3.5 pt-2 pb-1 text-[10px] leading-snug text-[#9ca3af]">
+                            <p className="border-t border-[#2a1111] px-3.5 pt-2 pb-1 text-[10px] leading-snug text-[#9ca3af]">
                               Only one audio track was exposed by this file or browser.
                             </p>
                           )}
                         </>
                       ) : (
                         <div className="px-3.5 py-3">
-                          <p className="font-semibold text-[#c8f31d]">
+                          <p className="font-semibold text-[#C81D1A]">
                             Default Dual Audio Track Active
                           </p>
                           <p className="mt-1 text-[10px] leading-relaxed text-[#9ca3af]">
@@ -1871,9 +1872,9 @@ export function TCDPlayer({
                       <button
                         type="button"
                         onClick={() => setSettingsView('root')}
-                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#24282e] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
+                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#2a1111] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
                       >
-                        <ChevronLeft className="h-4 w-4 text-[#c8f31d]" />
+                        <ChevronLeft className="h-4 w-4 text-[#C81D1A]" />
                         <span>Subtitles / CC</span>
                       </button>
 
@@ -1882,13 +1883,13 @@ export function TCDPlayer({
                         onClick={() => handleSelectSubtitle(null)}
                         className={`flex min-h-[40px] w-full items-center justify-between px-3.5 text-left font-semibold transition-colors ${
                           activeSubtitleIndex === null
-                            ? 'bg-[#c8f31d]/12 text-[#c8f31d]'
+                            ? 'bg-[#C81D1A]/12 text-[#C81D1A]'
                             : 'text-white/90 hover:bg-white/5'
                         }`}
                       >
                         <span>Off</span>
                         {activeSubtitleIndex === null && (
-                          <Check className="h-4 w-4 shrink-0 text-[#c8f31d]" />
+                          <Check className="h-4 w-4 shrink-0 text-[#C81D1A]" />
                         )}
                       </button>
 
@@ -1902,17 +1903,17 @@ export function TCDPlayer({
                               onClick={() => handleSelectSubtitle(sub.index)}
                               className={`flex min-h-[40px] w-full items-center justify-between gap-2 px-3.5 text-left font-semibold transition-colors ${
                                 active
-                                  ? 'bg-[#c8f31d]/12 text-[#c8f31d]'
+                                  ? 'bg-[#C81D1A]/12 text-[#C81D1A]'
                                   : 'text-white/90 hover:bg-white/5'
                               }`}
                             >
                               <span className="truncate">{sub.label}</span>
-                              {active && <Check className="h-4 w-4 shrink-0 text-[#c8f31d]" />}
+                              {active && <Check className="h-4 w-4 shrink-0 text-[#C81D1A]" />}
                             </button>
                           );
                         })
                       ) : (
-                        <p className="border-t border-[#24282e] px-3.5 pt-2.5 pb-1.5 text-[10px] leading-relaxed text-[#9ca3af]">
+                        <p className="border-t border-[#2a1111] px-3.5 pt-2.5 pb-1.5 text-[10px] leading-relaxed text-[#9ca3af]">
                           No embedded subtitle or caption tracks were detected in this video stream.
                         </p>
                       )}
@@ -1924,9 +1925,9 @@ export function TCDPlayer({
                       <button
                         type="button"
                         onClick={() => setSettingsView('root')}
-                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#24282e] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
+                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#2a1111] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
                       >
-                        <ChevronLeft className="h-4 w-4 text-[#c8f31d]" />
+                        <ChevronLeft className="h-4 w-4 text-[#C81D1A]" />
                         <span>Quality / Stream Mode</span>
                       </button>
                       {STREAM_MODE_OPTIONS.map((opt) => {
@@ -1937,18 +1938,18 @@ export function TCDPlayer({
                             type="button"
                             onClick={() => handleStreamModeChange(opt.id)}
                             className={`flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors ${
-                              active ? 'bg-[#c8f31d]/12 text-[#c8f31d]' : 'hover:bg-white/5'
+                              active ? 'bg-[#C81D1A]/12 text-[#C81D1A]' : 'hover:bg-white/5'
                             }`}
                           >
                             <div className="min-w-0">
                               <p className="truncate font-semibold">{opt.label}</p>
                               <p className="truncate text-[10px] text-[#9ca3af]">{opt.note}</p>
                             </div>
-                            {active && <Check className="h-4 w-4 shrink-0 text-[#c8f31d]" />}
+                            {active && <Check className="h-4 w-4 shrink-0 text-[#C81D1A]" />}
                           </button>
                         );
                       })}
-                      <p className="border-t border-[#24282e] px-3.5 pt-2 pb-1 text-[10px] leading-snug text-[#9ca3af]">
+                      <p className="border-t border-[#2a1111] px-3.5 pt-2 pb-1 text-[10px] leading-snug text-[#9ca3af]">
                         Tunes buffering &amp; preload live for direct Full HD MP4 streams without interrupting playback.
                       </p>
                     </div>
@@ -1959,9 +1960,9 @@ export function TCDPlayer({
                       <button
                         type="button"
                         onClick={() => setSettingsView('root')}
-                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#24282e] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
+                        className="flex min-h-[38px] w-full items-center gap-1.5 border-b border-[#2a1111] px-3 text-left font-bold text-white/90 transition-colors hover:bg-white/5"
                       >
-                        <ChevronLeft className="h-4 w-4 text-[#c8f31d]" />
+                        <ChevronLeft className="h-4 w-4 text-[#C81D1A]" />
                         <span>Playback Speed</span>
                       </button>
                       {SPEED_OPTIONS.map((rate) => {
@@ -1973,12 +1974,12 @@ export function TCDPlayer({
                             onClick={() => handleRateChange(rate)}
                             className={`flex min-h-[40px] w-full items-center justify-between px-3.5 text-left font-semibold tabular-nums transition-colors ${
                               active
-                                ? 'bg-[#c8f31d]/12 text-[#c8f31d]'
+                                ? 'bg-[#C81D1A]/12 text-[#C81D1A]'
                                 : 'text-white/90 hover:bg-white/5'
                             }`}
                           >
                             <span>{rate === 1 ? 'Normal (1x)' : `${rate}x`}</span>
-                            {active && <Check className="h-4 w-4 text-[#c8f31d]" />}
+                            {active && <Check className="h-4 w-4 text-[#C81D1A]" />}
                           </button>
                         );
                       })}
@@ -1991,7 +1992,7 @@ export function TCDPlayer({
                 type="button"
                 onClick={() => void toggleFullscreen()}
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#c8f31d] sm:min-h-[42px] sm:min-w-[42px]"
+                className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-[#C81D1A] sm:min-h-[42px] sm:min-w-[42px]"
               >
                 {isFullscreen ? (
                   <Minimize className="h-4.5 w-4.5" />

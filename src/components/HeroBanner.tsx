@@ -219,7 +219,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
       onPointerCancel={() => {
         swipeStartXRef.current = null;
       }}
-      className="relative isolate flex min-h-[360px] w-full items-end overflow-hidden bg-[#0b0c0e] pt-20 pb-10 sm:min-h-[560px] sm:items-end sm:pt-24 sm:pb-16 lg:min-h-[82vh] lg:max-h-[820px]"
+      className="relative isolate flex min-h-[360px] w-full items-end overflow-hidden bg-[#000000] pt-20 pb-10 sm:min-h-[560px] sm:items-end sm:pt-24 sm:pb-16 lg:min-h-[82vh] lg:max-h-[820px]"
     >
       {/* Cross-fading 16:9 Backdrop Layer with Ken Burns zoom */}
       <div className="absolute inset-0 -z-30">
@@ -318,23 +318,25 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
         <>
           <button
             type="button"
+            data-spark="subtle"
             onClick={(e) => {
               e.stopPropagation();
               goPrev();
             }}
             aria-label="Previous featured movie"
-            className="hidden sm:flex absolute top-1/2 left-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#0b0c0e]/55 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#c8f31d] hover:text-[#c8f31d]"
+            className="hidden sm:flex absolute top-1/2 left-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/70 bg-[#000000]/70 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
           <button
             type="button"
+            data-spark="subtle"
             onClick={(e) => {
               e.stopPropagation();
               goNext();
             }}
             aria-label="Next featured movie"
-            className="hidden sm:flex absolute top-1/2 right-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#0b0c0e]/55 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#c8f31d] hover:text-[#c8f31d]"
+            className="hidden sm:flex absolute top-1/2 right-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/70 bg-[#000000]/70 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -347,14 +349,21 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
           key={currentMovie ? `hero_copy_${currentMovie.id}_${slideTick}` : 'hero_default'}
           className="tcd-fade-up max-w-2xl"
         >
-          {/* Quiet Eyebrow */}
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-[#c8f31d] sm:text-xs sm:tracking-[0.26em]">
-            {isPreviewLive && videoReady ? 'NOW PREVIEWING TRAILER' : copy.heroBrand}
-          </p>
+          {/* Distressed TCD PRESENTS Eyebrow */}
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/tcd-presents-badge.png"
+              alt="TCD PRESENTS"
+              className="h-8 w-auto select-none object-contain sm:h-10"
+            />
+            <span className="tcd-display-label text-xs text-[#C81D1A] sm:text-sm">
+              {isPreviewLive && videoReady ? 'NOW PREVIEWING TRAILER' : copy.heroBrand}
+            </span>
+          </div>
 
           {/* Main Display Headline */}
           <h1
-            className="mt-1.5 font-display text-[clamp(1.75rem,5.4vw,4rem)] leading-[1.06] font-bold tracking-tight text-white sm:mt-2.5"
+            className="tcd-display-grunge mt-2 text-[clamp(2.2rem,6vw,4.75rem)] leading-[0.98] text-white sm:mt-3"
             style={{ textWrap: 'balance' }}
           >
             {currentMovie ? (
@@ -362,41 +371,44 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
             ) : (
               <>
                 {copy.heroBefore}
-                <span className="text-[#c8f31d]">{copy.heroAccent}</span>
+                <span className="text-[#C81D1A]">{copy.heroAccent}</span>
                 {copy.heroAfter}
               </>
             )}
           </h1>
 
+          {/* Distressed Crimson Accent Slash */}
+          <div aria-hidden="true" className="tcd-scratch-line mt-2.5 h-[3px] w-32 sm:w-44" />
+
           {/* Unboxed inline metadata row */}
           {currentMovie && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-white/90 sm:mt-3.5 sm:gap-x-3 sm:text-sm">
-              <span className="font-semibold text-white">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-white/95 sm:mt-3.5 sm:gap-x-3 sm:text-sm">
+              <span className="tcd-display-label text-sm text-white">
                 {CATEGORY_LABELS[currentMovie.category]}
               </span>
-              <span aria-hidden="true" className="text-white/40">
+              <span aria-hidden="true" className="text-[#C81D1A]">
                 ·
               </span>
-              <span className="font-semibold text-[#c8f31d]">{currentMovie.quality}</span>
-              <span aria-hidden="true" className="text-white/40">
+              <span className="tcd-display-label text-sm text-[#C81D1A]">{currentMovie.quality}</span>
+              <span aria-hidden="true" className="text-[#C81D1A]">
                 ·
               </span>
-              <span className="inline-flex items-center gap-1 tabular-nums text-white/90">
-                <Calendar className="h-3.5 w-3.5 text-[#c8f31d]" />
+              <span className="inline-flex items-center gap-1 tabular-nums text-white/95">
+                <Calendar className="h-3.5 w-3.5 text-[#C81D1A]" />
                 {currentMovie.releaseYear}
               </span>
-              <span aria-hidden="true" className="hidden text-white/40 sm:inline">
+              <span aria-hidden="true" className="hidden text-[#C81D1A] sm:inline">
                 ·
               </span>
-              <span className="hidden items-center gap-1 tabular-nums text-white/90 sm:inline-flex">
-                <Clock className="h-3.5 w-3.5 text-[#c8f31d]" />
+              <span className="hidden items-center gap-1 tabular-nums text-white/95 sm:inline-flex">
+                <Clock className="h-3.5 w-3.5 text-[#C81D1A]" />
                 {currentMovie.duration}
               </span>
-              <span aria-hidden="true" className="text-white/40">
+              <span aria-hidden="true" className="text-[#C81D1A]">
                 ·
               </span>
               <span className="inline-flex items-center gap-1 tabular-nums text-white">
-                <Star className="h-3.5 w-3.5 fill-[#c8f31d] text-[#c8f31d]" />
+                <Star className="h-3.5 w-3.5 fill-[#C81D1A] text-[#C81D1A]" />
                 {currentMovie.rating.toFixed(1)}
               </span>
             </div>
@@ -404,7 +416,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
 
           {/* Concise Synopsis Snippet */}
           {currentMovie?.synopsis && (
-            <p className="mt-2.5 line-clamp-2 max-w-xl text-xs leading-relaxed text-[#d1d5db] sm:mt-3 sm:text-sm md:text-[15px]">
+            <p className="mt-2.5 line-clamp-2 max-w-xl text-xs leading-relaxed text-[#d4d4d8] sm:mt-3 sm:text-sm md:text-[15px]">
               {currentMovie.synopsis}
             </p>
           )}
@@ -414,13 +426,14 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
             <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3">
               <button
                 type="button"
+                data-spark="strong"
                 onClick={(e) => {
                   e.stopPropagation();
                   onPlayNow(currentMovie);
                 }}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#c8f31d] px-5 py-2 text-xs font-bold tracking-[0.06em] text-[#0b0c0e] transition-all duration-200 hover:scale-[1.03] hover:bg-[#d7ff36] sm:min-h-[48px] sm:gap-2.5 sm:px-7 sm:text-sm"
+                className="tcd-play-pulse tcd-display-label inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#C81D1A] px-6 py-2 text-sm text-white transition-all duration-200 hover:scale-[1.03] hover:bg-[#E02420] sm:min-h-[50px] sm:gap-2.5 sm:px-8 sm:text-base"
               >
-                <Play className="h-4 w-4 fill-current" />
+                <Play className="h-4 w-4 fill-white text-white" />
                 <span>{copy.playNow}</span>
               </button>
 
@@ -428,23 +441,25 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 <>
                   <button
                     type="button"
+                    data-spark="subtle"
                     onClick={(e) => {
                       e.stopPropagation();
                       setMuted((m) => !m);
                     }}
                     aria-label={muted ? 'Unmute trailer preview' : 'Mute trailer preview'}
-                    className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full border border-white/25 bg-[#0b0c0e]/60 text-white backdrop-blur-md transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d] sm:min-h-[48px] sm:min-w-[48px]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/75 text-white backdrop-blur-md transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
                   >
                     {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                   </button>
                   <button
                     type="button"
+                    data-spark="subtle"
                     onClick={(e) => {
                       e.stopPropagation();
                       setUserPaused((p) => !p);
                     }}
                     aria-label={userPaused ? 'Resume preview' : 'Pause preview'}
-                    className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full border border-white/25 bg-[#0b0c0e]/60 text-white backdrop-blur-md transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d] sm:min-h-[48px] sm:min-w-[48px]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/75 text-white backdrop-blur-md transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
                   >
                     {userPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
                   </button>
@@ -463,6 +478,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 <button
                   key={slide.id}
                   type="button"
+                  data-spark="subtle"
                   onClick={(e) => {
                     e.stopPropagation();
                     goToSlide(idx);
@@ -470,7 +486,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                   aria-label={`Switch hero to ${slide.title}`}
                   className={`group relative aspect-video w-24 overflow-hidden rounded-lg transition-all duration-200 ${
                     isActive
-                      ? 'scale-105 ring-2 ring-[#c8f31d] opacity-100'
+                      ? 'scale-105 ring-2 ring-[#C81D1A] opacity-100'
                       : 'opacity-55 ring-1 ring-white/20 hover:opacity-95'
                   }`}
                 >
@@ -482,7 +498,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                   <span className="absolute right-1.5 bottom-1 left-1.5 truncate text-left text-[9px] font-semibold text-white">
                     {slide.title}
                   </span>
@@ -518,7 +534,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 >
                   <span
                     className={`block h-1.5 rounded-full transition-all duration-300 ${
-                      isActive ? 'w-7 bg-[#c8f31d]' : 'w-1.5 bg-white/45 hover:bg-white/80'
+                      isActive ? 'w-7 bg-[#C81D1A]' : 'w-1.5 bg-white/40 hover:bg-white/80'
                     }`}
                   />
                 </button>
@@ -528,11 +544,11 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
 
           <div
             aria-hidden="true"
-            className="absolute right-0 bottom-0 left-0 z-20 h-[2px] bg-white/10"
+            className="absolute right-0 bottom-0 left-0 z-20 h-[2.5px] bg-[#6B0B0A]/45"
           >
             <div
               key={`progress_${activeIndex}_${slideTick}_${slideDurationMs}`}
-              className="tcd-progress-bar h-full bg-[#c8f31d]"
+              className="tcd-progress-bar h-full bg-[#C81D1A]"
               style={{
                 animationDuration: `${slideDurationMs}ms`,
                 animationPlayState: paused || prefersReduced ? 'paused' : 'running',

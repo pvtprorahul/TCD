@@ -8,9 +8,14 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DESIGNATED_ADMIN_EMAIL } from '../lib/constants';
+import {
+  getPrivacySafeDeviceSummary,
+  isHumanVerifiedInSession,
+  recordAuditEvent,
+} from '../lib/analytics';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
 import type { UILanguage } from '../lib/types';
 
@@ -100,7 +105,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           displayName: safeName,
           preferredLanguage,
           emailVerified: true,
+          humanVerified: isHumanVerifiedInSession(),
+          accountStatus: 'active',
+          deviceSummary: getPrivacySafeDeviceSummary(),
+          lastLoginAt: serverTimestamp(),
+          watchedCount: 0,
           createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(dirRef, {
+          displayName: safeName,
+          emailVerified: true,
+          humanVerified: isHumanVerifiedInSession(),
+          deviceSummary: getPrivacySafeDeviceSummary(),
+          lastLoginAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
@@ -131,7 +150,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async (): Promise<User> => {
     const result = await signInWithPopup(auth, googleProvider);
     await checkAdminRole(result.user);
-    void ensureViewerProfile(result.user);
+    await ensureViewerProfile(result.user);
+    void recordAuditEvent('login');
     return result.user;
   }, [checkAdminRole, ensureViewerProfile]);
 
@@ -140,7 +160,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await signInWithEmailAndPassword(auth, email.trim(), password);
       await checkAdminRole(result.user);
       if (result.user.emailVerified) {
-        void ensureViewerProfile(result.user);
+        await ensureViewerProfile(result.user);
+        void recordAuditEvent('login');
       }
       return result.user;
     },

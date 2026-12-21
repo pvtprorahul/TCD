@@ -51,13 +51,13 @@ export function PremiumPlansView({
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0c0e] pt-18 pb-16 sm:pt-24 sm:pb-20">
+    <div className="min-h-screen bg-[#000000] pt-18 pb-16 sm:pt-24 sm:pb-20">
       <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
         {/* Back link */}
         <button
           type="button"
           onClick={onBack}
-          className="mb-4 inline-flex min-h-[40px] items-center gap-2 rounded-full px-2.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-[#c8f31d] sm:mb-6 sm:px-3 sm:text-sm"
+          className="mb-4 inline-flex min-h-[40px] items-center gap-2 rounded-full px-2.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-[#C81D1A] sm:mb-6 sm:px-3 sm:text-sm"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>{isHi ? 'वापस' : 'Back to Home'}</span>
@@ -65,7 +65,7 @@ export function PremiumPlansView({
 
         {/* Hero Heading */}
         <div className="max-w-3xl">
-          <p className="font-display text-xs font-semibold tracking-[0.24em] text-[#c8f31d]">
+          <p className="font-display text-xs font-semibold tracking-[0.24em] text-[#C81D1A]">
             {isHi ? 'TRENDCALLDOOM प्रीमियम' : 'TRENDCALLDOOM PREMIUM'}
           </p>
           <h1
@@ -74,11 +74,11 @@ export function PremiumPlansView({
           >
             {isHi ? (
               <>
-                चुनें अपना <span className="text-[#c8f31d]">प्रीमियम</span> प्लान
+                चुनें अपना <span className="text-[#C81D1A]">प्रीमियम</span> प्लान
               </>
             ) : (
               <>
-                Upgrade to <span className="text-[#c8f31d]">Unlimited</span> Cinema
+                Upgrade to <span className="text-[#C81D1A]">Unlimited</span> Cinema
               </>
             )}
           </h1>
@@ -91,13 +91,13 @@ export function PremiumPlansView({
 
         {/* Active Subscription Status Banner */}
         {user && entitlements.hasPremiumAccess && (
-          <div className="mt-7 flex flex-col gap-2 rounded-2xl border border-[#c8f31d]/45 bg-[#141712] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-7 flex flex-col gap-2 rounded-2xl border border-[#C81D1A]/45 bg-[#0e0404] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <Crown className="h-5 w-5 shrink-0 text-[#c8f31d]" />
+              <Crown className="h-5 w-5 shrink-0 text-[#C81D1A]" />
               <div>
                 <p className="font-display text-sm font-bold text-white">
                   {isHi ? 'सक्रिय प्लान: ' : 'Active Plan: '}
-                  <span className="text-[#c8f31d]">{entitlements.activePlanName}</span>
+                  <span className="text-[#C81D1A]">{entitlements.activePlanName}</span>
                 </p>
                 <p className="text-xs text-[#d1d5db]">
                   {entitlements.planExpiresAt
@@ -113,7 +113,7 @@ export function PremiumPlansView({
 
         {/* Clean Pay with UPI Indicator */}
         <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-[#d1d5db]">
-          <Smartphone className="h-4 w-4 shrink-0 text-[#c8f31d]" />
+          <Smartphone className="h-4 w-4 shrink-0 text-[#C81D1A]" />
           <span className="font-semibold text-white">
             {isHi ? 'UPI से सुरक्षित भुगतान करें' : 'Pay with UPI'}
           </span>
@@ -136,10 +136,10 @@ export function PremiumPlansView({
                 key={plan.id}
                 className={`relative flex flex-col rounded-2xl border p-5 transition-colors sm:p-6 ${
                   isVip
-                    ? 'border-[#c8f31d] bg-[#151812]'
+                    ? 'border-[#C81D1A] bg-[#151812]'
                     : isPopular
-                      ? 'border-[#c8f31d]/45 bg-[#141619]'
-                      : 'border-[#24282e] bg-[#141619]'
+                      ? 'border-[#C81D1A]/45 bg-[#0a0404]'
+                      : 'border-[#2a1111] bg-[#0a0404]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -152,7 +152,7 @@ export function PremiumPlansView({
                   {(plan.badge || isVip) && (
                     <span
                       className={`shrink-0 text-[11px] font-bold tracking-wide ${
-                        isVip ? 'text-[#c8f31d]' : 'text-white/90'
+                        isVip ? 'text-[#C81D1A]' : 'text-white/90'
                       }`}
                     >
                       {isHi ? plan.badgeHi : plan.badge}
@@ -174,10 +174,10 @@ export function PremiumPlansView({
                   {isHi ? plan.summaryHi : plan.summary}
                 </p>
 
-                <ul className="mt-5 flex-1 space-y-2.5 border-t border-[#24282e] pt-5 text-xs text-[#e5e7eb]">
+                <ul className="mt-5 flex-1 space-y-2.5 border-t border-[#2a1111] pt-5 text-xs text-[#e5e7eb]">
                   {(isHi ? plan.featuresHi : plan.features).map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c8f31d]" />
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C81D1A]" />
                       <span>{feature}</span>
                     </li>
                   ))}
@@ -189,10 +189,10 @@ export function PremiumPlansView({
                   onClick={() => handleSelectPlan(plan.id)}
                   className={`mt-6 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full px-5 text-xs font-bold tracking-[0.06em] transition-colors disabled:opacity-60 ${
                     isCurrent
-                      ? 'border border-[#c8f31d]/40 bg-transparent text-[#c8f31d]'
+                      ? 'border border-[#C81D1A]/40 bg-transparent text-[#C81D1A]'
                       : isVip || isPopular
-                        ? 'bg-[#c8f31d] text-[#0b0c0e] hover:bg-[#d7ff36]'
-                        : 'border border-[#c8f31d] bg-transparent text-white hover:bg-[#c8f31d] hover:text-[#0b0c0e]'
+                        ? 'bg-[#C81D1A] text-white hover:bg-[#E02420]'
+                        : 'border border-[#C81D1A] bg-transparent text-white hover:bg-[#C81D1A] hover:text-white'
                   }`}
                 >
                   {isBusy ? (
@@ -216,9 +216,9 @@ export function PremiumPlansView({
         </div>
 
         {/* Supported Payment Methods & Guarantees */}
-        <div className="mt-10 grid grid-cols-1 gap-4 border-y border-[#24282e] py-6 text-xs text-[#d1d5db] sm:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-4 border-y border-[#2a1111] py-6 text-xs text-[#d1d5db] sm:grid-cols-3">
           <div className="flex items-center gap-3">
-            <Smartphone className="h-5 w-5 shrink-0 text-[#c8f31d]" />
+            <Smartphone className="h-5 w-5 shrink-0 text-[#C81D1A]" />
             <span>
               {isHi
                 ? 'Pay with UPI • GPay, PhonePe, Paytm, FamPay'
@@ -226,7 +226,7 @@ export function PremiumPlansView({
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <CreditCard className="h-5 w-5 shrink-0 text-[#c8f31d]" />
+            <CreditCard className="h-5 w-5 shrink-0 text-[#C81D1A]" />
             <span>
               {isHi
                 ? 'आधिकारिक सुरक्षित चेकआउट पेज पर भुगतान'
@@ -234,7 +234,7 @@ export function PremiumPlansView({
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-[#c8f31d]" />
+            <ShieldCheck className="h-5 w-5 shrink-0 text-[#C81D1A]" />
             <span>
               {isHi
                 ? 'वापस आने पर तुरंत ऑटो वेरिफिकेशन'
@@ -249,9 +249,9 @@ export function PremiumPlansView({
             <h2 className="font-display text-xl font-bold text-white">
               {isHi ? 'आपकी पेमेंट रसीदें' : 'Recent Payments'}
             </h2>
-            <div className="mt-4 overflow-x-auto rounded-xl border border-[#24282e] bg-[#141619]">
+            <div className="mt-4 overflow-x-auto rounded-xl border border-[#2a1111] bg-[#0a0404]">
               <table className="w-full min-w-[520px] text-left text-xs">
-                <thead className="border-b border-[#24282e] text-[#9ca3af]">
+                <thead className="border-b border-[#2a1111] text-[#9ca3af]">
                   <tr>
                     <th className="px-4 py-3">Item</th>
                     <th className="px-4 py-3">Order ID</th>
@@ -259,7 +259,7 @@ export function PremiumPlansView({
                     <th className="px-4 py-3">Date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#24282e] text-[#e5e7eb]">
+                <tbody className="divide-y divide-[#2a1111] text-[#e5e7eb]">
                   {entitlements.payments.map((p) => (
                     <tr key={p.orderId}>
                       <td className="px-4 py-3 font-semibold text-white">
@@ -268,7 +268,7 @@ export function PremiumPlansView({
                           : p.itemId}
                       </td>
                       <td className="px-4 py-3 font-mono text-[11px] text-[#9ca3af]">{p.orderId}</td>
-                      <td className="px-4 py-3 font-bold tabular-nums text-[#c8f31d]">
+                      <td className="px-4 py-3 font-bold tabular-nums text-[#C81D1A]">
                         {formatInr(p.amountInr)}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-[#9ca3af]">
@@ -285,7 +285,7 @@ export function PremiumPlansView({
         {/* ₹999 Exclusive Movies Showcase */}
         {exclusiveMovies.length > 0 && (
           <section className="mt-16">
-            <div className="flex items-center gap-2 text-[#c8f31d]">
+            <div className="flex items-center gap-2 text-[#C81D1A]">
               <Sparkles className="h-4 w-4" />
               <p className="font-display text-xs font-semibold tracking-[0.2em]">
                 {formatInr(EXCLUSIVE_MOVIE_PRICE_INR)} {isHi ? 'एक्सक्लूसिव' : 'EXCLUSIVE'}

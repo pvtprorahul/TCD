@@ -1,5 +1,7 @@
 import { Check, ChevronRight, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { recordAuditEvent } from '../lib/analytics';
+import { triggerSparkBurst } from '../lib/sparks';
 import type { UILanguage } from '../lib/types';
 
 const SESSION_KEY = 'tcd_human_verified';
@@ -27,7 +29,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
   const [visible, setVisible] = useState<boolean>(() => !shouldSkipGate());
   const [verified, setVerified] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [progress, setProgress] = useState(0); // 0 to 1
+  const [progress, setProgress] = useState(0);
   const [dragging, setDragging] = useState(false);
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -64,6 +66,13 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
     } catch {
       // ignore restricted sessionStorage
     }
+    const track = trackRef.current;
+    if (track) {
+      const rect = track.getBoundingClientRect();
+      triggerSparkBurst(rect.right - 28, rect.top + rect.height / 2, 'strong');
+    }
+    void recordAuditEvent('human_verify');
+
     const t1 = window.setTimeout(() => {
       setLeaving(true);
     }, 450);
@@ -130,25 +139,25 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
       role="dialog"
       aria-modal="true"
       aria-label={isHi ? 'मानव सत्यापन' : 'Human Verification'}
-      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#0b0c0e]/70 p-4 backdrop-blur-2xl transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#000000]/82 p-4 backdrop-blur-2xl transition-opacity duration-300 ${
         leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#24282e] bg-[#141619]/95 p-6 text-center shadow-2xl sm:p-7">
+      <div className="w-full max-w-sm rounded-2xl border border-[#6B0B0A]/75 bg-[#000000]/96 p-6 text-center shadow-[0_24px_80px_-20px_rgba(200,29,26,0.45)] sm:p-7">
         <img
-          src="/tcd-logo-white.png"
+          src="/tcd-crimson-logo.png"
           alt="TCD"
-          width={600}
-          height={209}
+          width={760}
+          height={372}
           decoding="async"
-          className="mx-auto h-7 w-auto select-none object-contain"
+          className="mx-auto h-14 w-auto select-none object-contain sm:h-16"
         />
 
-        <div className="mx-auto mt-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#c8f31d]/40 bg-[#c8f31d]/10 text-[#c8f31d]">
-          {verified ? <Check className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+        <div className="mx-auto mt-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#C81D1A]/60 bg-[#6B0B0A]/30 text-[#C81D1A]">
+          {verified ? <Check className="h-6 w-6 text-white" /> : <ShieldCheck className="h-6 w-6" />}
         </div>
 
-        <h1 className="mt-4 font-display text-xl font-bold text-white sm:text-2xl">
+        <h1 className="tcd-display-grunge mt-4 text-3xl text-white sm:text-4xl">
           {verified
             ? isHi
               ? 'स्वागत है!'
@@ -157,7 +166,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
               ? 'क्या आप इंसान हैं?'
               : 'Are you human?'}
         </h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#9ca3af] sm:text-sm">
+        <p className="mt-2 text-xs leading-relaxed text-[#d4d4d8] sm:text-sm">
           {verified
             ? isHi
               ? 'TRENDCALLDOOM खुल रहा है...'
@@ -170,11 +179,11 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
         {/* Tactile Slide-to-Verify Track */}
         <div
           ref={trackRef}
-          className="relative mt-6 h-14 w-full select-none overflow-hidden rounded-full border border-[#2a2f37] bg-[#0b0c0e] p-1"
+          className="relative mt-6 h-14 w-full select-none overflow-hidden rounded-full border border-[#6B0B0A] bg-[#0a0404] p-1"
         >
-          {/* Filled neon progress track */}
+          {/* Filled crimson/maroon progress track */}
           <div
-            className={`absolute inset-y-0 left-0 rounded-full bg-[#c8f31d]/20 ${
+            className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#6B0B0A]/80 to-[#C81D1A]/45 ${
               dragging ? '' : 'transition-all duration-200'
             }`}
             style={{ width: verified ? '100%' : `calc(${pct}% + 52px)` }}
@@ -182,7 +191,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
 
           {/* Track Hint Label */}
           <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-xs font-semibold tracking-wide text-[#d1d5db] transition-opacity duration-150"
+            className="tcd-display-label pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-sm text-white/85 transition-opacity duration-150"
             style={{ opacity: verified ? 0 : Math.max(0, 1 - progress * 1.4) }}
           >
             {isHi ? 'सत्यापित करने के लिए स्लाइड करें' : 'Slide to verify'}
@@ -190,8 +199,8 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
 
           {/* Verified Label */}
           {verified && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-xs font-bold tracking-wide text-[#c8f31d]">
-              <Check className="h-4 w-4" />
+            <div className="tcd-display-label pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-white">
+              <Check className="h-4 w-4 text-[#C81D1A]" />
               <span>{isHi ? 'सत्यापन सफल' : 'Access Granted'}</span>
             </div>
           )}
@@ -200,6 +209,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
           <button
             type="button"
             role="slider"
+            data-spark="subtle"
             aria-label={isHi ? 'सत्यापित करने के लिए दाईं ओर स्लाइड करें' : 'Slide right to verify'}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -215,8 +225,8 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
                 ? 'calc(100% - 52px)'
                 : `calc(${progress} * (100% - 56px) + 4px)`,
             }}
-            className={`absolute top-1 flex h-12 w-12 touch-none items-center justify-center rounded-full bg-[#c8f31d] text-[#0b0c0e] shadow-lg focus:outline-none focus:ring-2 focus:ring-white/60 ${
-              dragging ? 'scale-105 cursor-grabbing' : 'cursor-grab transition-all duration-200'
+            className={`absolute top-1 flex h-12 w-12 touch-none items-center justify-center rounded-full bg-[#C81D1A] text-white shadow-[0_0_20px_rgba(200,29,26,0.55)] focus:outline-none focus:ring-2 focus:ring-white/70 ${
+              dragging ? 'scale-105 cursor-grabbing bg-[#E02420]' : 'cursor-grab transition-all duration-200 hover:bg-[#E02420]'
             }`}
           >
             {verified ? (
@@ -227,7 +237,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
           </button>
         </div>
 
-        <p className="mt-4 text-[11px] text-[#6b7280]">
+        <p className="mt-4 text-[11px] font-medium tracking-wide text-[#9ca3af]">
           {isHi ? 'इस सेशन में केवल एक बार पूछा जाएगा' : 'Quick check · Once per session'}
         </p>
       </div>

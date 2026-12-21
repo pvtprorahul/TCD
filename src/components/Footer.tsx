@@ -10,39 +10,39 @@ export function Footer({ language, onSelectNav }: FooterProps) {
   const copy = UI_COPY[language];
 
   return (
-    <footer className="border-t border-[#24282e] bg-[#0b0c0e]">
+    <footer className="border-t border-[#6B0B0A]/50 bg-[#000000]">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-3.5 py-8 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 sm:py-10 lg:px-8">
         <div>
           <img
-            src="/tcd-logo-white.png"
+            src="/tcd-crimson-logo.png"
             alt="TCD"
-            width={600}
-            height={209}
+            width={760}
+            height={372}
             decoding="async"
-            className="h-6 w-auto select-none object-contain"
+            className="h-10 w-auto select-none object-contain"
           />
-          <p className="mt-1 text-xs text-[#9ca3af]">
+          <p className="mt-2 text-xs text-[#a1a1aa]">
             © {new Date().getFullYear()} TRENDCALLDOOM. All rights reserved.
           </p>
-          <p className="mt-1 text-xs text-[#9ca3af]">
+          <p className="mt-1 text-xs text-[#a1a1aa]">
             made by <span className="font-semibold text-white">TECHTEAM</span>(Call Technoshiva)
           </p>
         </div>
 
-        <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-semibold text-[#9ca3af] sm:gap-x-6">
-          <button type="button" onClick={() => onSelectNav('home')} className="hover:text-[#c8f31d] transition-colors">
+        <nav aria-label="Footer navigation" className="tcd-display-label flex flex-wrap items-center gap-x-5 gap-y-2.5 text-sm text-[#d4d4d8] sm:gap-x-6">
+          <button type="button" onClick={() => onSelectNav('home')} className="hover:text-[#C81D1A] transition-colors">
             {copy.navHome}
           </button>
-          <button type="button" onClick={() => onSelectNav('movie')} className="hover:text-[#c8f31d] transition-colors">
+          <button type="button" onClick={() => onSelectNav('movie')} className="hover:text-[#C81D1A] transition-colors">
             {copy.navMovie}
           </button>
-          <button type="button" onClick={() => onSelectNav('tv_show')} className="hover:text-[#c8f31d] transition-colors">
+          <button type="button" onClick={() => onSelectNav('tv_show')} className="hover:text-[#C81D1A] transition-colors">
             {copy.navTvShow}
           </button>
-          <button type="button" onClick={() => onSelectNav('web_series')} className="hover:text-[#c8f31d] transition-colors">
+          <button type="button" onClick={() => onSelectNav('web_series')} className="hover:text-[#C81D1A] transition-colors">
             {copy.navWebSeries}
           </button>
-          <button type="button" onClick={() => onSelectNav('premium')} className="hover:text-[#c8f31d] transition-colors">
+          <button type="button" onClick={() => onSelectNav('premium')} className="hover:text-[#C81D1A] transition-colors">
             {copy.navPremium}
           </button>
         </nav>

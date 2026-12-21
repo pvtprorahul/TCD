@@ -33,6 +33,8 @@ export interface MetadataDetails {
   posterUrl: string | null;
   backdropUrl: string | null;
   trailerUrl: string | null;
+  watchTrailerUrl?: string | null;
+  releaseDate?: string | null;
   imdbId: string;
   tmdbId: string;
 }

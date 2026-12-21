@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Bell,
   CheckCircle2,
   Cloud,
   CreditCard,
@@ -55,7 +56,7 @@ import {
   type AdminOverviewResponse,
   type UploadProgress,
 } from '../lib/media';
-import { formatInr, PREMIUM_PLANS } from '../lib/plans';
+import { findPlanById, formatInr, PREMIUM_PLANS } from '../lib/plans';
 import {
   fetchMetadataStatus,
   fetchMovieMetadataDetails,
@@ -73,6 +74,8 @@ import type {
   UserDirectoryEntry,
 } from '../lib/types';
 import { slugifyId, validateMovieForm } from '../lib/validation';
+import { AdminRemindersTab } from './AdminRemindersTab';
+import { AdminUsersAnalyticsTab } from './AdminUsersAnalyticsTab';
 
 interface AdminConsoleProps {
   onExit: () => void;
@@ -80,7 +83,7 @@ interface AdminConsoleProps {
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
 }
 
-type AdminTab = 'movies' | 'users' | 'subscriptions';
+type AdminTab = 'movies' | 'reminders' | 'users' | 'subscriptions';
 
 const EMPTY_FORM: MovieFormInput = {
   title: '',
@@ -144,7 +147,6 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
 
   // Users & Subscriptions state
   const [directoryUsers, setDirectoryUsers] = useState<UserDirectoryEntry[]>([]);
-  const [userSearch, setUserSearch] = useState('');
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [grantBusyUid, setGrantBusyUid] = useState<string | null>(null);
@@ -334,16 +336,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       });
     }
 
-    const q = userSearch.trim().toLowerCase();
-    const list = Array.from(byUid.values());
-    if (!q) return list;
-    return list.filter(
-      (u) =>
-        u.displayName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.uid.toLowerCase().includes(q),
-    );
-  }, [directoryUsers, overview, userSearch]);
+    return Array.from(byUid.values());
+  }, [directoryUsers, overview]);
 
   const handleAdminGoogleLogin = async () => {
     setLoginBusy(true);
@@ -735,18 +729,58 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
     }
   };
 
-  const handleGrantPlan = async (targetUid: string, targetEmail: string, planId: string) => {
+  const handleGrantPlan = async (
+    targetUid: string,
+    targetEmail: string,
+    planId: string,
+    customMessage?: string,
+  ) => {
     if (!user) return;
     setGrantBusyUid(targetUid);
     try {
       await adminGrantSubscription(user, { uid: targetUid, email: targetEmail, planId });
+
+      // Send a persistent welcome / update message to the user's Inbox + popup modal
+      try {
+        const planInfo = findPlanById(planId);
+        const notifId = `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const isRevoke = planId === 'revoke';
+        const defaultMsg = isRevoke
+          ? 'Your TRENDCALLDOOM subscription plan has been updated to Free Viewer. Reach out anytime if you need help!'
+          : `Welcome to ${planInfo?.name || 'TRENDCALLDOOM Premium'}! Your subscription is now active — enjoy unlimited HD streaming and exclusive titles. Happy watching!`;
+        const notifPayload: Record<string, unknown> = {
+          uid: targetUid,
+          kind: isRevoke ? 'plan_revoked' : 'plan_granted',
+          title: isRevoke
+            ? 'Plan Updated'
+            : `Welcome to ${planInfo?.name || 'TCD Premium'}!`,
+          message: (customMessage?.trim() || defaultMsg).slice(0, 800),
+          isRead: false,
+          createdByUid: user.uid,
+          createdAt: serverTimestamp(),
+        };
+        if (!isRevoke && planInfo) {
+          notifPayload.planId = planInfo.id;
+          notifPayload.planName = planInfo.name;
+          notifPayload.expiresLabel = planInfo.durationDays
+            ? `${planInfo.durationDays} Days Access`
+            : 'Lifetime VIP';
+        }
+        await setDoc(doc(db, 'user_notifications', notifId), notifPayload);
+      } catch {
+        // Notification failure shouldn't block entitlement update success
+      }
+
       await loadOverview();
       onNotify(
         'success',
-        planId === 'revoke' ? 'Subscription revoked.' : `Updated user access to ${planId}.`,
+        planId === 'revoke'
+          ? 'Subscription revoked and user notified.'
+          : `Activated ${findPlanById(planId)?.name || planId} and sent welcome message!`,
       );
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to update plan.');
+      throw err;
     } finally {
       setGrantBusyUid(null);
     }
@@ -754,7 +788,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
 
   if (!authReady || (user && !adminChecked)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b0c0e] text-[#c8f31d]">
+      <div className="flex min-h-screen items-center justify-center bg-[#000000] text-[#C81D1A]">
         <Loader2 className="h-7 w-7 animate-spin" />
       </div>
     );
@@ -763,18 +797,18 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
   // Gate 1: Signed out
   if (!user) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0b0c0e] px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#24282e] bg-[#141619] p-7 shadow-2xl">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#000000] px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-[#2a1111] bg-[#0a0404] p-7 shadow-2xl">
           <div className="flex items-center justify-between">
             <img
-              src="/tcd-logo-white.png"
+              src="/tcd-crimson-logo.png"
               alt="TCD"
-              width={600}
-              height={209}
+              width={760}
+              height={372}
               decoding="async"
-              className="h-6 w-auto select-none object-contain"
+              className="h-12 w-auto select-none object-contain"
             />
-            <Lock className="h-5 w-5 text-[#c8f31d]" />
+            <Lock className="h-5 w-5 text-[#C81D1A]" />
           </div>
           <h1 className="mt-4 font-display text-2xl font-bold text-white">Admin Access</h1>
           <p className="mt-1.5 text-sm text-[#9ca3af]">
@@ -785,16 +819,16 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             type="button"
             onClick={handleAdminGoogleLogin}
             disabled={loginBusy}
-            className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-full bg-white px-5 text-sm font-semibold text-[#0b0c0e] transition-colors hover:bg-[#f3f4f6] disabled:opacity-60"
+            className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-full bg-white px-5 text-sm font-semibold text-[#000000] transition-colors hover:bg-[#f3f4f6] disabled:opacity-60"
           >
             {loginBusy && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>Sign in with Google</span>
           </button>
 
           <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-[#24282e]" />
+            <div className="h-px flex-1 bg-[#2a1111]" />
             <span className="text-[11px] font-semibold tracking-wider text-[#9ca3af]">OR EMAIL</span>
-            <div className="h-px flex-1 bg-[#24282e]" />
+            <div className="h-px flex-1 bg-[#2a1111]" />
           </div>
 
           <form onSubmit={handleAdminEmailLogin} className="space-y-3">
@@ -805,7 +839,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               placeholder="Admin email"
               required
               autoComplete="email"
-              className="min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#C81D1A] focus:outline-none"
             />
             <input
               type="password"
@@ -814,7 +848,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               placeholder="Password"
               required
               autoComplete="current-password"
-              className="min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#C81D1A] focus:outline-none"
             />
 
             {loginError && (
@@ -826,7 +860,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             <button
               type="submit"
               disabled={loginBusy}
-              className="flex min-h-[46px] w-full items-center justify-center rounded-full border border-[#c8f31d] bg-[#c8f31d] px-5 text-sm font-bold text-[#0b0c0e] transition-colors hover:bg-[#d7ff36] disabled:opacity-60"
+              className="flex min-h-[46px] w-full items-center justify-center rounded-full border border-[#C81D1A] bg-[#C81D1A] px-5 text-sm font-bold text-white transition-colors hover:bg-[#E02420] disabled:opacity-60"
             >
               Sign In
             </button>
@@ -848,9 +882,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
   // Gate 2: Non-admin viewer
   if (!isAdmin) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0b0c0e] px-4 py-12 text-center">
-        <div className="w-full max-w-md rounded-2xl border border-[#24282e] bg-[#141619] p-7">
-          <ShieldAlert className="mx-auto h-10 w-10 text-[#c8f31d]" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#000000] px-4 py-12 text-center">
+        <div className="w-full max-w-md rounded-2xl border border-[#2a1111] bg-[#0a0404] p-7">
+          <ShieldAlert className="mx-auto h-10 w-10 text-[#C81D1A]" />
           <h1 className="mt-4 font-display text-2xl font-bold text-white">Access Restricted</h1>
           <p className="mt-2 text-sm text-[#9ca3af]">
             Signed in as <span className="font-semibold text-white">{user.email}</span>.
@@ -862,14 +896,14 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             <button
               type="button"
               onClick={onExit}
-              className="min-h-[44px] rounded-full border border-[#24282e] px-5 text-xs font-semibold text-white hover:border-white/40"
+              className="min-h-[44px] rounded-full border border-[#2a1111] px-5 text-xs font-semibold text-white hover:border-white/40"
             >
               Back to Site
             </button>
             <button
               type="button"
               onClick={() => void logOut()}
-              className="min-h-[44px] rounded-full border border-[#c8f31d] px-5 text-xs font-bold text-[#c8f31d] hover:bg-[#c8f31d] hover:text-[#0b0c0e]"
+              className="min-h-[44px] rounded-full border border-[#C81D1A] px-5 text-xs font-bold text-[#C81D1A] hover:bg-[#C81D1A] hover:text-white"
             >
               Sign Out
             </button>
@@ -880,28 +914,28 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0c0e] text-[#f8fafc]">
+    <div className="min-h-screen bg-[#000000] text-[#f8fafc]">
       {/* Admin Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#24282e] bg-[#0b0c0e]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#2a1111] bg-[#000000]/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <img
-              src="/tcd-logo-white.png"
+              src="/tcd-crimson-logo.png"
               alt="TCD"
-              width={600}
-              height={209}
+              width={760}
+              height={372}
               decoding="async"
-              className="h-5 w-auto select-none object-contain"
+              className="h-9 w-auto select-none object-contain sm:h-10"
             />
-            <span className="h-4 w-px bg-[#24282e]" />
-            <span className="font-display text-sm font-semibold text-[#c8f31d]">Studio Admin</span>
+            <span className="h-4 w-px bg-[#6B0B0A]" />
+            <span className="tcd-display-label text-sm text-[#C81D1A]">Studio Admin</span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#24282e] px-3.5 text-xs font-semibold text-white/90 hover:border-white/40"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#2a1111] px-3.5 text-xs font-semibold text-white/90 hover:border-white/40"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">View Site</span>
@@ -909,7 +943,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             <button
               type="button"
               onClick={() => void logOut()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#24282e] px-3.5 text-xs font-semibold text-[#9ca3af] hover:border-[#c8f31d] hover:text-white"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#2a1111] px-3.5 text-xs font-semibold text-[#9ca3af] hover:border-[#C81D1A] hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -936,12 +970,12 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   type="button"
                   onClick={handleImportStarterCatalog}
                   disabled={importingStarter}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#24282e] bg-[#141619] px-4 text-xs font-semibold text-white hover:border-[#c8f31d] disabled:opacity-60 sm:min-h-[44px] sm:px-5"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#2a1111] bg-[#0a0404] px-4 text-xs font-semibold text-white hover:border-[#C81D1A] disabled:opacity-60 sm:min-h-[44px] sm:px-5"
                 >
                   {importingStarter ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#c8f31d]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[#C81D1A]" />
                   ) : (
-                    <DownloadCloud className="h-4 w-4 text-[#c8f31d]" />
+                    <DownloadCloud className="h-4 w-4 text-[#C81D1A]" />
                   )}
                   <span>Import 5 Starter Titles</span>
                 </button>
@@ -949,7 +983,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               <button
                 type="button"
                 onClick={openCreateForm}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#c8f31d] px-5 text-xs font-bold text-[#0b0c0e] transition-colors hover:bg-[#d7ff36] sm:min-h-[44px] sm:w-auto sm:px-6"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#C81D1A] px-5 text-xs font-bold text-white transition-colors hover:bg-[#E02420] sm:min-h-[44px] sm:w-auto sm:px-6"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add Movie</span>
@@ -962,12 +996,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
         <div
           role="tablist"
           aria-label="Admin sections"
-          className="no-scrollbar -mx-3 mt-5 flex flex-nowrap gap-2 overflow-x-auto border-b border-[#24282e] px-3 pb-3.5 sm:mx-0 sm:mt-7 sm:px-0 sm:pb-4"
+          className="no-scrollbar -mx-3 mt-5 flex flex-nowrap gap-2 overflow-x-auto border-b border-[#2a1111] px-3 pb-3.5 sm:mx-0 sm:mt-7 sm:px-0 sm:pb-4"
         >
           {(
             [
               { id: 'movies', label: 'Movies & Uploads', icon: Film, count: movies.length },
-              { id: 'users', label: 'Users & Access', icon: Users, count: mergedUsers.length },
+              { id: 'reminders', label: 'Reminders', icon: Bell, count: null },
+              { id: 'users', label: 'Users & Analytics', icon: Users, count: mergedUsers.length },
               {
                 id: 'subscriptions',
                 label: 'Subscriptions',
@@ -986,17 +1021,17 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                 type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
-                  if (tab.id !== 'movies') void loadOverview();
+                  if (tab.id === 'users' || tab.id === 'subscriptions') void loadOverview();
                 }}
                 className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[42px] sm:gap-2 sm:px-5 ${
                   active
-                    ? 'bg-[#c8f31d] text-[#0b0c0e]'
-                    : 'border border-[#24282e] bg-[#141619] text-[#d1d5db] hover:border-[#c8f31d]/60 hover:text-white'
+                    ? 'bg-[#C81D1A] text-white'
+                    : 'border border-[#2a1111] bg-[#0a0404] text-[#d1d5db] hover:border-[#C81D1A]/60 hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
-                <span className="tabular-nums opacity-75">({tab.count})</span>
+                {tab.count !== null && <span className="tabular-nums opacity-75">({tab.count})</span>}
               </button>
             );
           })}
@@ -1017,7 +1052,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               ].map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="rounded-xl border border-[#24282e] bg-[#141619] px-3.5 py-3 sm:px-5 sm:py-4"
+                  className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-3.5 py-3 sm:px-5 sm:py-4"
                 >
                   <p className="text-[11px] font-medium text-[#9ca3af] sm:text-xs">{kpi.label}</p>
                   <p className="mt-1 font-display text-xl font-bold tabular-nums text-white sm:text-3xl">
@@ -1028,7 +1063,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             </div>
 
             {/* Live 16:9 Hero Auto-Trailer Carousel Manager */}
-            <div className="mt-6 rounded-2xl border border-[#24282e] bg-[#141619] p-4 sm:p-5">
+            <div className="mt-6 rounded-2xl border border-[#2a1111] bg-[#0a0404] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-sm font-bold text-white sm:text-base">
@@ -1041,7 +1076,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               </div>
 
               {featuredHeroMovies.length === 0 ? (
-                <p className="mt-3 rounded-xl border border-dashed border-[#24282e] bg-[#0b0c0e] px-4 py-5 text-center text-xs text-[#9ca3af]">
+                <p className="mt-3 rounded-xl border border-dashed border-[#2a1111] bg-[#000000] px-4 py-5 text-center text-xs text-[#9ca3af]">
                   No titles starred yet — click the star icon on any movie to add it to the auto-sliding Hero showcase.
                 </p>
               ) : (
@@ -1056,9 +1091,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     return (
                       <div
                         key={`hero_mgr_${slide.id}`}
-                        className="group w-[220px] shrink-0 overflow-hidden rounded-xl border border-[#24282e] bg-[#0b0c0e] transition-colors hover:border-[#c8f31d]/60 sm:w-[248px]"
+                        className="group w-[220px] shrink-0 overflow-hidden rounded-xl border border-[#2a1111] bg-[#000000] transition-colors hover:border-[#C81D1A]/60 sm:w-[248px]"
                       >
-                        <div className="relative aspect-video w-full overflow-hidden bg-[#1b1e23]">
+                        <div className="relative aspect-video w-full overflow-hidden bg-[#140808]">
                           <img
                             src={slide.backdropUrl || slide.posterUrl}
                             alt={slide.title}
@@ -1069,8 +1104,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           <span
                             className={`absolute top-2 left-2 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                               hasPreview
-                                ? 'bg-[#c8f31d] text-[#0b0c0e]'
-                                : 'bg-[#0b0c0e]/80 text-[#d1d5db]'
+                                ? 'bg-[#C81D1A] text-white'
+                                : 'bg-[#000000]/80 text-[#d1d5db]'
                             }`}
                           >
                             {hasPreview ? 'Auto-Trailer' : 'Image Only'}
@@ -1083,7 +1118,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           <button
                             type="button"
                             onClick={() => openEditForm(slide)}
-                            className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#24282e] text-[11px] font-semibold text-[#e5e7eb] transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d]"
+                            className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#2a1111] text-[11px] font-semibold text-[#e5e7eb] transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A]"
                           >
                             <Edit3 className="h-3 w-3" />
                             <span>Edit Trailer</span>
@@ -1092,7 +1127,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                             type="button"
                             onClick={() => void handleToggleFeatured(slide)}
                             title="Remove from Hero"
-                            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-[#24282e] text-[#c8f31d] transition-colors hover:border-red-500/60 hover:text-red-400"
+                            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-[#2a1111] text-[#C81D1A] transition-colors hover:border-red-500/60 hover:text-red-400"
                           >
                             <Star className="h-3.5 w-3.5 fill-current" />
                           </button>
@@ -1104,7 +1139,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               )}
             </div>
 
-            <div className="mt-6 flex items-center gap-3 rounded-xl border border-[#24282e] bg-[#141619] px-4 focus-within:border-[#c8f31d]">
+            <div className="mt-6 flex items-center gap-3 rounded-xl border border-[#2a1111] bg-[#0a0404] px-4 focus-within:border-[#C81D1A]">
               <Search className="h-4 w-4 text-[#9ca3af]" />
               <input
                 type="search"
@@ -1117,11 +1152,11 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
 
             <div className="mt-6">
               {loadingMovies ? (
-                <div className="flex items-center justify-center rounded-xl border border-[#24282e] bg-[#141619] py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#c8f31d]" />
+                <div className="flex items-center justify-center rounded-xl border border-[#2a1111] bg-[#0a0404] py-16">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#C81D1A]" />
                 </div>
               ) : filteredMovies.length === 0 ? (
-                <div className="rounded-xl border border-[#24282e] bg-[#141619] px-6 py-16 text-center">
+                <div className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-6 py-16 text-center">
                   <p className="font-display text-lg font-semibold text-white">
                     No uploaded movies yet
                   </p>
@@ -1139,14 +1174,14 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       return (
                         <div
                           key={`mob_${movie.id}`}
-                          className="rounded-xl border border-[#24282e] bg-[#141619] p-3"
+                          className="rounded-xl border border-[#2a1111] bg-[#0a0404] p-3"
                         >
                           <div className="flex gap-3">
                             <img
                               src={movie.posterUrl}
                               alt={movie.title}
                               referrerPolicy="no-referrer"
-                              className="h-20 w-14 shrink-0 rounded-lg bg-[#0b0c0e] object-cover"
+                              className="h-20 w-14 shrink-0 rounded-lg bg-[#000000] object-cover"
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-start justify-between gap-2">
@@ -1155,7 +1190,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                 </p>
                                 <span
                                   className={`shrink-0 text-[10px] font-bold ${
-                                    movie.isPublished ? 'text-[#c8f31d]' : 'text-[#9ca3af]'
+                                    movie.isPublished ? 'text-[#C81D1A]' : 'text-[#9ca3af]'
                                   }`}
                                 >
                                   {movie.isPublished ? 'Live' : 'Draft'}
@@ -1165,7 +1200,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                 {movie.releaseYear} · {movie.quality} · ★ {movie.rating.toFixed(1)}
                               </p>
                               <p className="mt-1 text-[11px] text-[#d1d5db]">
-                                <span className={isUploaded ? 'font-semibold text-[#c8f31d]' : ''}>
+                                <span className={isUploaded ? 'font-semibold text-[#C81D1A]' : ''}>
                                   {isUploaded ? 'Cloudflare R2' : movie.embedProvider.toUpperCase()}
                                 </span>
                                 {movie.trailerUrl ? ' · Trailer Ready' : ''}
@@ -1181,14 +1216,14 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                               </p>
                             </div>
                           </div>
-                          <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#24282e] pt-2.5">
+                          <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#2a1111] pt-2.5">
                             <button
                               type="button"
                               onClick={() => void handleToggleFeatured(movie)}
                               className={`flex min-h-[38px] items-center justify-center gap-1 rounded-lg border text-[11px] font-semibold ${
                                 movie.isFeatured
-                                  ? 'border-[#c8f31d] bg-[#c8f31d]/15 text-[#c8f31d]'
-                                  : 'border-[#24282e] text-[#9ca3af]'
+                                  ? 'border-[#C81D1A] bg-[#C81D1A]/15 text-[#C81D1A]'
+                                  : 'border-[#2a1111] text-[#9ca3af]'
                               }`}
                             >
                               <Star className={`h-3.5 w-3.5 ${movie.isFeatured ? 'fill-current' : ''}`} />
@@ -1197,7 +1232,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                             <button
                               type="button"
                               onClick={() => void handleTogglePublished(movie)}
-                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#24282e] text-[11px] font-semibold text-[#d1d5db]"
+                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#2a1111] text-[11px] font-semibold text-[#d1d5db]"
                             >
                               {movie.isPublished ? (
                                 <Eye className="h-3.5 w-3.5" />
@@ -1209,7 +1244,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                             <button
                               type="button"
                               onClick={() => openEditForm(movie)}
-                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#24282e] text-[11px] font-semibold text-[#d1d5db]"
+                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#2a1111] text-[11px] font-semibold text-[#d1d5db]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               <span>Edit</span>
@@ -1217,7 +1252,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                             <button
                               type="button"
                               onClick={() => setDeleteTarget(movie)}
-                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#24282e] text-[11px] font-semibold text-red-400"
+                              className="flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#2a1111] text-[11px] font-semibold text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Del</span>
@@ -1229,9 +1264,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   </div>
 
                   {/* Desktop Table */}
-                  <div className="hidden overflow-x-auto rounded-xl border border-[#24282e] bg-[#141619] md:block">
+                  <div className="hidden overflow-x-auto rounded-xl border border-[#2a1111] bg-[#0a0404] md:block">
                     <table className="w-full min-w-[700px] text-left text-sm">
-                    <thead className="border-b border-[#24282e] text-xs font-semibold text-[#9ca3af]">
+                    <thead className="border-b border-[#2a1111] text-xs font-semibold text-[#9ca3af]">
                       <tr>
                         <th className="px-4 py-3.5">Title</th>
                         <th className="px-4 py-3.5">Source</th>
@@ -1240,7 +1275,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                         <th className="px-4 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#24282e]">
+                    <tbody className="divide-y divide-[#2a1111]">
                       {filteredMovies.map((movie) => {
                         const isUploaded =
                           movie.mediaSource === 'upload' || movie.embedProvider === 'upload';
@@ -1252,7 +1287,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   src={movie.posterUrl}
                                   alt={movie.title}
                                   referrerPolicy="no-referrer"
-                                  className="h-14 w-10 shrink-0 rounded object-cover bg-[#0b0c0e]"
+                                  className="h-14 w-10 shrink-0 rounded object-cover bg-[#000000]"
                                 />
                                 <div className="min-w-0">
                                   <p className="truncate font-display font-semibold text-white">
@@ -1265,7 +1300,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                               </div>
                             </td>
                             <td className="px-4 py-3 text-xs text-[#d1d5db]">
-                              <p className={isUploaded ? 'font-semibold text-[#c8f31d]' : ''}>
+                              <p className={isUploaded ? 'font-semibold text-[#C81D1A]' : ''}>
                                 {isUploaded ? 'Cloudflare R2' : movie.embedProvider.toUpperCase()}
                               </p>
                               {movie.videoSizeBytes ? (
@@ -1281,7 +1316,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                               {movie.language === 'BOTH' ? 'EN / HI' : movie.language} · {movie.releaseYear}
                             </td>
                             <td className="px-4 py-3 text-xs font-semibold">
-                              <span className={movie.isPublished ? 'text-[#c8f31d]' : 'text-[#9ca3af]'}>
+                              <span className={movie.isPublished ? 'text-[#C81D1A]' : 'text-[#9ca3af]'}>
                                 {movie.isPublished ? 'Published' : 'Draft'}
                               </span>
                               {movie.isFeatured && <span className="ml-2 text-white">· Hero</span>}
@@ -1301,8 +1336,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   title={movie.isFeatured ? 'Remove from Hero' : 'Feature in Hero'}
                                   className={`flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border transition-colors ${
                                     movie.isFeatured
-                                      ? 'border-[#c8f31d] bg-[#c8f31d]/15 text-[#c8f31d]'
-                                      : 'border-[#24282e] text-[#9ca3af] hover:border-white/40 hover:text-white'
+                                      ? 'border-[#C81D1A] bg-[#C81D1A]/15 text-[#C81D1A]'
+                                      : 'border-[#2a1111] text-[#9ca3af] hover:border-white/40 hover:text-white'
                                   }`}
                                 >
                                   <Star className={`h-4 w-4 ${movie.isFeatured ? 'fill-current' : ''}`} />
@@ -1311,7 +1346,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   type="button"
                                   onClick={() => void handleTogglePublished(movie)}
                                   title={movie.isPublished ? 'Hide as Draft' : 'Publish Live'}
-                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#24282e] text-[#9ca3af] hover:border-white/40 hover:text-white"
+                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#2a1111] text-[#9ca3af] hover:border-white/40 hover:text-white"
                                 >
                                   {movie.isPublished ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                                 </button>
@@ -1319,7 +1354,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   type="button"
                                   onClick={() => openEditForm(movie)}
                                   title="Edit title"
-                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#24282e] text-[#9ca3af] hover:border-[#c8f31d] hover:text-[#c8f31d]"
+                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#2a1111] text-[#9ca3af] hover:border-[#C81D1A] hover:text-[#C81D1A]"
                                 >
                                   <Edit3 className="h-4 w-4" />
                                 </button>
@@ -1327,7 +1362,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   type="button"
                                   onClick={() => setDeleteTarget(movie)}
                                   title="Delete title"
-                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#24282e] text-[#9ca3af] hover:border-red-500/60 hover:text-red-400"
+                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-[#2a1111] text-[#9ca3af] hover:border-red-500/60 hover:text-red-400"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -1345,83 +1380,20 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
           </>
         )}
 
-        {/* TAB 2: USERS & ACCESS */}
-        {activeTab === 'users' && (
-          <div className="mt-6 space-y-6">
-            <div className="flex items-center gap-3 rounded-xl border border-[#24282e] bg-[#141619] px-4 focus-within:border-[#c8f31d]">
-              <Search className="h-4 w-4 text-[#9ca3af]" />
-              <input
-                type="search"
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search registered viewers by name or email..."
-                className="min-h-[46px] w-full bg-transparent text-sm text-white placeholder-[#9ca3af] focus:outline-none"
-              />
-            </div>
+        {/* TAB 2: UPCOMING MOVIE REMINDERS */}
+        {activeTab === 'reminders' && (
+          <AdminRemindersTab adminUser={user} adminUid={user.uid} onNotify={onNotify} />
+        )}
 
-            {mergedUsers.length === 0 ? (
-              <div className="rounded-xl border border-[#24282e] bg-[#141619] px-6 py-16 text-center">
-                <p className="font-display text-lg font-semibold text-white">No viewers registered yet</p>
-                <p className="mt-1.5 text-sm text-[#9ca3af]">
-                  Verified viewers who sign in with Google or Email will appear here live.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-[#24282e] bg-[#141619]">
-                <table className="w-full min-w-[680px] text-left text-sm">
-                  <thead className="border-b border-[#24282e] text-xs font-semibold text-[#9ca3af]">
-                    <tr>
-                      <th className="px-4 py-3.5">Viewer</th>
-                      <th className="px-4 py-3.5">Language</th>
-                      <th className="px-4 py-3.5">Current Plan</th>
-                      <th className="px-4 py-3.5 text-right">Manual Access Override</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#24282e]">
-                    {mergedUsers.map((viewer) => (
-                      <tr key={viewer.uid} className="hover:bg-white/[0.02]">
-                        <td className="px-4 py-3.5">
-                          <p className="font-display font-semibold text-white">{viewer.displayName}</p>
-                          <p className="text-xs text-[#9ca3af]">{viewer.email}</p>
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-[#d1d5db]">{viewer.preferredLanguage}</td>
-                        <td className="px-4 py-3.5 text-xs font-semibold">
-                          <span className={viewer.activePlanId ? 'text-[#c8f31d]' : 'text-[#9ca3af]'}>
-                            {viewer.activePlanName || 'Free Viewer'}
-                          </span>
-                          {viewer.unlockedCount > 0 && (
-                            <span className="ml-2 text-[#d1d5db]">
-                              · {viewer.unlockedCount} movie unlocked
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-right">
-                          <select
-                            disabled={grantBusyUid === viewer.uid}
-                            value={viewer.activePlanId || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (!val) return;
-                              void handleGrantPlan(viewer.uid, viewer.email, val);
-                            }}
-                            className="min-h-[36px] rounded-lg border border-[#24282e] bg-[#0b0c0e] px-2.5 text-xs text-white focus:border-[#c8f31d] focus:outline-none"
-                          >
-                            <option value="">Change Plan...</option>
-                            {PREMIUM_PLANS.map((plan) => (
-                              <option key={plan.id} value={plan.id}>
-                                Grant {plan.name} ({formatInr(plan.priceInr)})
-                              </option>
-                            ))}
-                            {viewer.activePlanId && <option value="revoke">Revoke Plan</option>}
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+        {/* TAB 3: USERS, ANALYTICS & ACTIVITY LOGS */}
+        {activeTab === 'users' && (
+          <AdminUsersAnalyticsTab
+            mergedUsers={mergedUsers}
+            grantBusyUid={grantBusyUid}
+            onGrantPlan={handleGrantPlan}
+            onNotify={onNotify}
+            directoryRaw={directoryUsers}
+          />
         )}
 
         {/* TAB 3: SUBSCRIPTIONS & PAYMENTS */}
@@ -1429,24 +1401,24 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
           <div className="mt-6 space-y-6">
             {loadingOverview ? (
               <div className="flex justify-center py-14">
-                <Loader2 className="h-6 w-6 animate-spin text-[#c8f31d]" />
+                <Loader2 className="h-6 w-6 animate-spin text-[#C81D1A]" />
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <div className="rounded-xl border border-[#24282e] bg-[#141619] px-5 py-4">
+                  <div className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-5 py-4">
                     <p className="text-xs text-[#9ca3af]">Total Revenue</p>
-                    <p className="mt-1 font-display text-3xl font-bold tabular-nums text-[#c8f31d]">
+                    <p className="mt-1 font-display text-3xl font-bold tabular-nums text-[#C81D1A]">
                       {formatInr(overview?.totalRevenueInr ?? 0)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#24282e] bg-[#141619] px-5 py-4">
+                  <div className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-5 py-4">
                     <p className="text-xs text-[#9ca3af]">Active Subscribers</p>
                     <p className="mt-1 font-display text-3xl font-bold tabular-nums text-white">
                       {overview?.activeSubscribers ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#24282e] bg-[#141619] px-5 py-4">
+                  <div className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-5 py-4">
                     <p className="text-xs text-[#9ca3af]">Uploaded Media Files</p>
                     <p className="mt-1 font-display text-3xl font-bold tabular-nums text-white">
                       {(overview?.storageStats.videoCount ?? 0) +
@@ -1454,9 +1426,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                         (overview?.storageStats.posterCount ?? 0)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#24282e] bg-[#141619] px-5 py-4">
+                  <div className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-5 py-4">
                     <p className="text-xs text-[#9ca3af] inline-flex items-center gap-1">
-                      <HardDrive className="h-3.5 w-3.5 text-[#c8f31d]" /> Disk Used
+                      <HardDrive className="h-3.5 w-3.5 text-[#C81D1A]" /> Disk Used
                     </p>
                     <p className="mt-1 font-display text-3xl font-bold tabular-nums text-white">
                       {formatBytes(overview?.storageStats.totalBytes ?? 0)}
@@ -1469,14 +1441,14 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   {PREMIUM_PLANS.map((plan) => (
                     <div
                       key={plan.id}
-                      className="rounded-xl border border-[#24282e] bg-[#141619] px-4 py-3"
+                      className="rounded-xl border border-[#2a1111] bg-[#0a0404] px-4 py-3"
                     >
                       <p className="text-xs text-[#9ca3af]">{plan.name}</p>
                       <p className="mt-1 flex items-baseline justify-between">
                         <span className="font-display text-xl font-bold tabular-nums text-white">
                           {overview?.planCounts[plan.id] ?? 0}
                         </span>
-                        <span className="text-xs font-semibold text-[#c8f31d]">
+                        <span className="text-xs font-semibold text-[#C81D1A]">
                           {formatInr(plan.priceInr)}
                         </span>
                       </p>
@@ -1485,8 +1457,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                 </div>
 
                 {/* Payment Ledger */}
-                <div className="overflow-x-auto rounded-xl border border-[#24282e] bg-[#141619]">
-                  <div className="border-b border-[#24282e] px-4 py-3 text-xs font-semibold text-[#d1d5db]">
+                <div className="overflow-x-auto rounded-xl border border-[#2a1111] bg-[#0a0404]">
+                  <div className="border-b border-[#2a1111] px-4 py-3 text-xs font-semibold text-[#d1d5db]">
                     Recent Verified Payments & Grants
                   </div>
                   {(overview?.orders.length ?? 0) === 0 ? (
@@ -1495,7 +1467,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     </p>
                   ) : (
                     <table className="w-full min-w-[660px] text-left text-xs">
-                      <thead className="border-b border-[#24282e] text-[#9ca3af]">
+                      <thead className="border-b border-[#2a1111] text-[#9ca3af]">
                         <tr>
                           <th className="px-4 py-3">User</th>
                           <th className="px-4 py-3">Item</th>
@@ -1504,7 +1476,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           <th className="px-4 py-3">Date</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#24282e] text-[#e5e7eb]">
+                      <tbody className="divide-y divide-[#2a1111] text-[#e5e7eb]">
                         {overview?.orders.map((order) => (
                           <tr key={order.orderId}>
                             <td className="px-4 py-3">{order.email || order.uid}</td>
@@ -1516,7 +1488,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                   ? 'Razorpay'
                                   : 'FamGateway UPI'}
                             </td>
-                            <td className="px-4 py-3 font-bold tabular-nums text-[#c8f31d]">
+                            <td className="px-4 py-3 font-bold tabular-nums text-[#C81D1A]">
                               {formatInr(order.amountInr)}
                             </td>
                             <td className="px-4 py-3 tabular-nums text-[#9ca3af]">
@@ -1537,12 +1509,12 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       {/* ADD / EDIT MOVIE MODAL (WITH IMDb/TMDb AUTO-FILL + DIRECT DEVICE CHUNKED UPLOADER) */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0c0e]/85 p-2.5 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/85 p-2.5 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="tcd-fade-up max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#24282e] bg-[#141619] p-4 shadow-2xl sm:p-6">
-            <div className="flex items-center justify-between border-b border-[#24282e] pb-3.5 sm:pb-4">
+          <div className="tcd-fade-up max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#2a1111] bg-[#0a0404] p-4 shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#2a1111] pb-3.5 sm:pb-4">
               <h2 className="font-display text-lg font-bold text-white sm:text-xl">
                 {editingId ? 'Edit Title' : 'Add Movie'}
               </h2>
@@ -1561,7 +1533,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
 
             <form onSubmit={handleSaveMovie} className="mt-4 space-y-4 sm:mt-5 sm:space-y-5">
               {/* IMDb / TMDb Auto-Fill Lookup (keys stay strictly on server) */}
-              <div className="rounded-xl border border-[#24282e] bg-[#0b0c0e] p-3.5 sm:p-4">
+              <div className="rounded-xl border border-[#2a1111] bg-[#000000] p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white">
                     Auto-Fill from IMDb / TMDb
@@ -1590,13 +1562,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       }
                     }}
                     placeholder="Movie name or IMDb ID (e.g. tt0468569)"
-                    className="min-h-[42px] flex-1 rounded-lg border border-[#24282e] bg-[#141619] px-3 text-xs text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none sm:text-sm"
+                    className="min-h-[42px] flex-1 rounded-lg border border-[#2a1111] bg-[#0a0404] px-3 text-xs text-white placeholder-[#9ca3af] focus:border-[#C81D1A] focus:outline-none sm:text-sm"
                   />
                   <button
                     type="button"
                     disabled={metaSearching}
                     onClick={() => void handleSearchMetadata()}
-                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#c8f31d] px-5 text-xs font-bold text-[#c8f31d] transition-colors hover:bg-[#c8f31d] hover:text-[#0b0c0e] disabled:opacity-60"
+                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#C81D1A] px-5 text-xs font-bold text-[#C81D1A] transition-colors hover:bg-[#C81D1A] hover:text-white disabled:opacity-60"
                   >
                     {metaSearching ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1619,7 +1591,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       return (
                         <div
                           key={key}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-[#24282e] bg-[#141619] p-2.5"
+                          className="flex items-center justify-between gap-3 rounded-lg border border-[#2a1111] bg-[#0a0404] p-2.5"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             {item.posterUrl ? (
@@ -1627,10 +1599,10 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                                 src={item.posterUrl}
                                 alt={item.title}
                                 referrerPolicy="no-referrer"
-                                className="h-12 w-8 shrink-0 rounded object-cover bg-[#0b0c0e]"
+                                className="h-12 w-8 shrink-0 rounded object-cover bg-[#000000]"
                               />
                             ) : (
-                              <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-[#0b0c0e] text-[#c8f31d]">
+                              <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-[#000000] text-[#C81D1A]">
                                 <Film className="h-4 w-4" />
                               </div>
                             )}
@@ -1648,7 +1620,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                             type="button"
                             disabled={Boolean(metaApplyingId)}
                             onClick={() => void handleApplyMetadata(item)}
-                            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full bg-[#c8f31d] px-3.5 text-[11px] font-bold text-[#0b0c0e] hover:bg-[#d7ff36] disabled:opacity-60"
+                            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full bg-[#C81D1A] px-3.5 text-[11px] font-bold text-white hover:bg-[#E02420] disabled:opacity-60"
                           >
                             {applying && <Loader2 className="h-3 w-3 animate-spin" />}
                             <span>Use</span>
@@ -1663,13 +1635,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               {/* Source Mode Toggle: Cloudflare R2 Direct URL vs Embed Link */}
               <div>
                 <span className="text-xs font-semibold text-[#d1d5db]">Video Source *</span>
-                <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-[#0b0c0e] p-1 sm:gap-2">
+                <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-[#000000] p-1 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => setForm((p) => ({ ...p, sourceMode: 'upload' }))}
                     className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
                       form.sourceMode === 'upload'
-                        ? 'bg-[#c8f31d] text-[#0b0c0e]'
+                        ? 'bg-[#C81D1A] text-white'
                         : 'text-[#9ca3af] hover:text-white'
                     }`}
                   >
@@ -1681,7 +1653,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     onClick={() => setForm((p) => ({ ...p, sourceMode: 'embed' }))}
                     className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
                       form.sourceMode === 'embed'
-                        ? 'bg-[#c8f31d] text-[#0b0c0e]'
+                        ? 'bg-[#C81D1A] text-white'
                         : 'text-[#9ca3af] hover:text-white'
                     }`}
                   >
@@ -1693,13 +1665,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
 
               {/* Direct Cloudflare R2 Public Video URL Input */}
               {form.sourceMode === 'upload' ? (
-                <div className="rounded-xl border border-[#24282e] bg-[#0b0c0e] p-4 transition-colors focus-within:border-[#c8f31d]/70">
+                <div className="rounded-xl border border-[#2a1111] bg-[#000000] p-4 transition-colors focus-within:border-[#C81D1A]/70">
                   <label className="block">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white">
                         Cloudflare R2 Direct Video URL (MP4, WebM, MOV) *
                       </span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#c8f31d]">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#C81D1A]">
                         Native TCDPlayer
                       </span>
                     </div>
@@ -1721,7 +1693,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       placeholder="https://pub-xxxxxxxx.r2.dev/movie.mp4"
                       autoComplete="off"
                       spellCheck={false}
-                      className="mt-2.5 min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#141619] px-3.5 text-sm text-white placeholder-[#6b7280] transition-colors focus:border-[#c8f31d] focus:outline-none"
+                      className="mt-2.5 min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#0a0404] px-3.5 text-sm text-white placeholder-[#6b7280] transition-colors focus:border-[#C81D1A] focus:outline-none"
                     />
                   </label>
 
@@ -1729,8 +1701,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     <div className="mt-2.5 flex items-center gap-2 text-xs">
                       {detectedR2Video?.provider === 'upload' ? (
                         <>
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#c8f31d]" />
-                          <span className="truncate font-medium text-[#c8f31d]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C81D1A]" />
+                          <span className="truncate font-medium text-[#C81D1A]">
                             Valid direct video URL detected — ready to stream in TCDPlayer
                           </span>
                         </>
@@ -1760,11 +1732,11 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       value={form.rawEmbedInput}
                       onChange={(e) => setForm({ ...form, rawEmbedInput: e.target.value })}
                       placeholder="https://www.youtube.com/watch?v=... or https://drive.google.com/file/d/.../view"
-                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                      className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                     />
                   </label>
                   {form.rawEmbedInput.trim() && (
-                    <p className={`mt-1.5 text-xs ${detectedEmbed ? 'text-[#c8f31d]' : 'text-red-400'}`}>
+                    <p className={`mt-1.5 text-xs ${detectedEmbed ? 'text-[#C81D1A]' : 'text-red-400'}`}>
                       {detectedEmbed
                         ? `Detected ${detectedEmbed.provider.toUpperCase()} embed: ${detectedEmbed.embedUrl}`
                         : 'Must be a valid HTTPS YouTube, Google Drive, or iframe URL.'}
@@ -1774,13 +1746,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               )}
 
               {/* Optional Free Trailer Upload or Link */}
-              <div className="rounded-xl border border-[#24282e] bg-[#0b0c0e] p-4">
+              <div className="rounded-xl border border-[#2a1111] bg-[#000000] p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-xs font-semibold text-[#d1d5db]">
                     Optional Free Trailer (Clip Upload or YouTube Link)
                   </span>
-                  <label className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#24282e] px-3.5 text-[11px] font-semibold text-white hover:border-[#c8f31d]">
-                    <Film className="h-3.5 w-3.5 text-[#c8f31d]" />
+                  <label className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#2a1111] px-3.5 text-[11px] font-semibold text-white hover:border-[#C81D1A]">
+                    <Film className="h-3.5 w-3.5 text-[#C81D1A]" />
                     <span>{trailerUploading ? 'Uploading...' : 'Upload Trailer Clip'}</span>
                     <input
                       type="file"
@@ -1800,16 +1772,16 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   value={form.trailerInput}
                   onChange={(e) => setForm({ ...form, trailerInput: e.target.value })}
                   placeholder="Optional YouTube trailer link or auto-filled uploaded trailer clip"
-                  className="mt-2.5 min-h-[40px] w-full rounded-lg border border-[#24282e] bg-[#141619] px-3 text-xs text-white focus:border-[#c8f31d] focus:outline-none"
+                  className="mt-2.5 min-h-[40px] w-full rounded-lg border border-[#2a1111] bg-[#0a0404] px-3 text-xs text-white focus:border-[#C81D1A] focus:outline-none"
                 />
                 {trailerUploading && trailerProgress && (
-                  <p className="mt-2 text-[11px] tabular-nums text-[#c8f31d]">
+                  <p className="mt-2 text-[11px] tabular-nums text-[#C81D1A]">
                     Trailer upload {trailerProgress.percent}% ({formatBytes(trailerProgress.uploadedBytes)})
                   </p>
                 )}
                 {heroTrailerPreviewUrl && (
-                  <div className="mt-3 overflow-hidden rounded-lg border border-[#24282e] bg-black">
-                    <div className="flex items-center justify-between border-b border-[#24282e] bg-[#141619] px-3 py-1.5 text-[10px] font-semibold text-[#c8f31d]">
+                  <div className="mt-3 overflow-hidden rounded-lg border border-[#2a1111] bg-black">
+                    <div className="flex items-center justify-between border-b border-[#2a1111] bg-[#0a0404] px-3 py-1.5 text-[10px] font-semibold text-[#C81D1A]">
                       <span>Live Hero Auto-Trailer Preview (muted loop)</span>
                       <span className="text-[#9ca3af] uppercase">{heroTrailerPreviewUrl.type}</span>
                     </div>
@@ -1839,17 +1811,17 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               </div>
 
               {/* Poster Upload + URL */}
-              <div className="rounded-xl border border-[#24282e] bg-[#0b0c0e] p-4">
+              <div className="rounded-xl border border-[#2a1111] bg-[#000000] p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <img
                     src={form.posterUrl}
                     alt="Poster preview"
-                    className="h-24 w-[72px] shrink-0 rounded-lg border border-[#24282e] object-cover bg-[#141619]"
+                    className="h-24 w-[72px] shrink-0 rounded-lg border border-[#2a1111] object-cover bg-[#0a0404]"
                   />
                   <div className="flex-1 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#d1d5db]">Poster Artwork *</span>
-                      <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#c8f31d]/70 px-3.5 text-[11px] font-semibold text-[#c8f31d] hover:bg-[#c8f31d] hover:text-[#0b0c0e]">
+                      <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#C81D1A]/70 px-3.5 text-[11px] font-semibold text-[#C81D1A] hover:bg-[#C81D1A] hover:text-white">
                         {posterUploading ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
@@ -1875,7 +1847,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       value={form.posterUrl}
                       onChange={(e) => setForm({ ...form, posterUrl: e.target.value })}
                       placeholder="https://... or uploaded poster path"
-                      className="min-h-[40px] w-full rounded-lg border border-[#24282e] bg-[#141619] px-3 text-xs text-white focus:border-[#c8f31d] focus:outline-none"
+                      className="min-h-[40px] w-full rounded-lg border border-[#2a1111] bg-[#0a0404] px-3 text-xs text-white focus:border-[#C81D1A] focus:outline-none"
                     />
                     <div className="flex flex-wrap gap-1.5">
                       {GENERATED_POSTER_OPTIONS.map((opt) => (
@@ -1885,8 +1857,8 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           onClick={() => setForm({ ...form, posterUrl: opt.url, posterFileId: '' })}
                           className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${
                             form.posterUrl === opt.url
-                              ? 'border-[#c8f31d] bg-[#c8f31d]/15 text-[#c8f31d]'
-                              : 'border-[#24282e] text-[#9ca3af] hover:text-white'
+                              ? 'border-[#C81D1A] bg-[#C81D1A]/15 text-[#C81D1A]'
+                              : 'border-[#2a1111] text-[#9ca3af] hover:text-white'
                           }`}
                         >
                           {opt.label}
@@ -1898,9 +1870,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               </div>
 
               {/* Custom 16:9 Hero Banner Upload + URL */}
-              <div className="rounded-xl border border-[#24282e] bg-[#0b0c0e] p-4">
+              <div className="rounded-xl border border-[#2a1111] bg-[#000000] p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-[#24282e] bg-[#141619] sm:w-44">
+                  <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-[#2a1111] bg-[#0a0404] sm:w-44">
                     {form.backdropUrl ? (
                       <img
                         src={form.backdropUrl}
@@ -1923,7 +1895,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           Shown in the home 16:9 rotating carousel when starred.
                         </p>
                       </div>
-                      <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#c8f31d]/70 px-3.5 text-[11px] font-semibold text-[#c8f31d] hover:bg-[#c8f31d] hover:text-[#0b0c0e]">
+                      <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#C81D1A]/70 px-3.5 text-[11px] font-semibold text-[#C81D1A] hover:bg-[#C81D1A] hover:text-white">
                         {bannerUploading ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
@@ -1948,7 +1920,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       value={form.backdropUrl}
                       onChange={(e) => setForm({ ...form, backdropUrl: e.target.value })}
                       placeholder="https://... or upload a 16:9 banner from your device"
-                      className="min-h-[40px] w-full rounded-lg border border-[#24282e] bg-[#141619] px-3 text-xs text-white focus:border-[#c8f31d] focus:outline-none"
+                      className="min-h-[40px] w-full rounded-lg border border-[#2a1111] bg-[#0a0404] px-3 text-xs text-white focus:border-[#C81D1A] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1965,7 +1937,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g., Shadow Circuit"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -1974,7 +1946,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value as MediaCategory })}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   >
                     <option value="movie">Movie</option>
                     <option value="tv_show">TV Show</option>
@@ -1988,7 +1960,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   <select
                     value={form.language}
                     onChange={(e) => setForm({ ...form, language: e.target.value as MediaLanguage })}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   >
                     <option value="BOTH">English & Hindi (Dual)</option>
                     <option value="EN">English</option>
@@ -2005,7 +1977,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     required
                     value={form.releaseYear}
                     onChange={(e) => setForm({ ...form, releaseYear: e.target.value })}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm tabular-nums text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm tabular-nums text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2018,7 +1990,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.duration}
                     onChange={(e) => setForm({ ...form, duration: e.target.value })}
                     placeholder="132 min or S1 · 8 Eps"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2032,7 +2004,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     required
                     value={form.rating}
                     onChange={(e) => setForm({ ...form, rating: e.target.value })}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm tabular-nums text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm tabular-nums text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2041,7 +2013,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                   <select
                     value={form.quality}
                     onChange={(e) => setForm({ ...form, quality: e.target.value as MediaQuality })}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   >
                     <option value="HD">HD</option>
                     <option value="4K">4K</option>
@@ -2057,7 +2029,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.genresText}
                     onChange={(e) => setForm({ ...form, genresText: e.target.value })}
                     placeholder="Action, Thriller, Drama"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2069,7 +2041,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.cast}
                     onChange={(e) => setForm({ ...form, cast: e.target.value })}
                     placeholder="Actor One, Actor Two"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2082,7 +2054,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.synopsis}
                     onChange={(e) => setForm({ ...form, synopsis: e.target.value })}
                     placeholder="Brief description of the story..."
-                    className="mt-1.5 w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] p-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[#2a1111] bg-[#000000] p-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2094,7 +2066,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.imdbId}
                     onChange={(e) => setForm({ ...form, imdbId: e.target.value })}
                     placeholder="tt0468569"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm font-mono text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm font-mono text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
 
@@ -2106,13 +2078,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     value={form.tmdbId}
                     onChange={(e) => setForm({ ...form, tmdbId: e.target.value })}
                     placeholder="155"
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm font-mono text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm font-mono text-white focus:border-[#C81D1A] focus:outline-none"
                   />
                 </label>
               </div>
 
               {/* Access Tier & Visibility */}
-              <div className="flex flex-wrap gap-5 border-t border-[#24282e] pt-4 text-xs font-semibold text-[#d1d5db]">
+              <div className="flex flex-wrap gap-5 border-t border-[#2a1111] pt-4 text-xs font-semibold text-[#d1d5db]">
                 <label className="block w-full">
                   <span className="text-xs font-semibold text-[#d1d5db]">Access & Pricing Tier *</span>
                   <select
@@ -2121,7 +2093,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                       const nextTier = e.target.value as AccessTier;
                       setForm({ ...form, accessTier: nextTier, isPremium: nextTier !== 'free' });
                     }}
-                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3 text-sm text-white focus:border-[#c8f31d] focus:outline-none"
+                    className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3 text-sm text-white focus:border-[#C81D1A] focus:outline-none"
                   >
                     <option value="free">Free (Requires viewer login)</option>
                     <option value="premium">Premium (Unlocks with ₹99/mo+ plan)</option>
@@ -2134,7 +2106,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     type="checkbox"
                     checked={form.isPublished}
                     onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                    className="h-4 w-4 accent-[#c8f31d]"
+                    className="h-4 w-4 accent-[#C81D1A]"
                   />
                   <span>Published (syncs live to viewers)</span>
                 </label>
@@ -2143,13 +2115,13 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     type="checkbox"
                     checked={form.isFeatured}
                     onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
-                    className="h-4 w-4 accent-[#c8f31d]"
+                    className="h-4 w-4 accent-[#C81D1A]"
                   />
                   <span>Featured in 16:9 Hero Carousel (multiple allowed)</span>
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-3 border-t border-[#24282e] pt-4">
+              <div className="flex items-center justify-end gap-3 border-t border-[#2a1111] pt-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -2157,14 +2129,14 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                     setFormOpen(false);
                   }}
                   disabled={saving}
-                  className="min-h-[42px] rounded-full border border-[#24282e] px-5 text-xs font-semibold text-[#d1d5db] hover:text-white"
+                  className="min-h-[42px] rounded-full border border-[#2a1111] px-5 text-xs font-semibold text-[#d1d5db] hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || trailerUploading || posterUploading || bannerUploading}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#c8f31d] px-6 text-xs font-bold text-[#0b0c0e] hover:bg-[#d7ff36] disabled:opacity-60"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#C81D1A] px-6 text-xs font-bold text-white hover:bg-[#E02420] disabled:opacity-60"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{editingId ? 'Save Changes' : 'Publish Live'}</span>
@@ -2178,11 +2150,11 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0c0e]/85 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/85 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#24282e] bg-[#141619] p-6">
+          <div className="w-full max-w-sm rounded-2xl border border-[#2a1111] bg-[#0a0404] p-6">
             <h3 className="font-display text-lg font-bold text-white">Delete Title?</h3>
             <p className="mt-2 text-sm text-[#9ca3af]">
               Remove <span className="font-semibold text-white">{deleteTarget.title}</span> and its uploaded media files permanently?
@@ -2192,7 +2164,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 disabled={deleting}
-                className="min-h-[40px] rounded-full border border-[#24282e] px-4 text-xs font-semibold text-white"
+                className="min-h-[40px] rounded-full border border-[#2a1111] px-4 text-xs font-semibold text-white"
               >
                 Cancel
               </button>

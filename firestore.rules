@@ -29,7 +29,6 @@ service cloud.firestore {
     }
 
     // Sole designated bootstrapped admin email (verified required to prevent spoofing).
-    // Replace this email when finalizing the permanent sole admin account.
     function isBootstrappedAdmin() {
       return isVerified() && request.auth.token.email == 'kumargoodu470@gmail.com';
     }
@@ -100,6 +99,67 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidReminder(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 600
+        && isSafeAssetUrl(data.posterUrl)
+        && (!('backdropUrl' in data) || isSafeAssetUrl(data.backdropUrl))
+        && data.releaseDate is string && data.releaseDate.size() >= 8 && data.releaseDate.size() <= 40
+        && (!('trailerUrl' in data) || isSafePlaybackUrl(data.trailerUrl))
+        && (!('countdownBadge' in data) || (data.countdownBadge is string && data.countdownBadge.size() <= 40))
+        && (!('imdbId' in data) || (data.imdbId is string && data.imdbId.size() <= 20 && data.imdbId.matches('^tt[0-9]{5,12}$')))
+        && (!('tmdbId' in data) || (data.tmdbId is string && data.tmdbId.size() <= 20 && data.tmdbId.matches('^[0-9]{1,12}$')))
+        && data.showOnHome is bool
+        && data.isPublished is bool
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserNotification(data) {
+      return data.uid is string && isValidId(data.uid)
+        && data.kind in ['plan_granted', 'plan_revoked', 'announcement']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 800
+        && (!('planId' in data) || (data.planId is string && data.planId.size() <= 40))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 80))
+        && (!('expiresLabel' in data) || (data.expiresLabel is string && data.expiresLabel.size() <= 80))
+        && data.isRead is bool
+        && (!('readAt' in data) || data.readAt is timestamp)
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserReminder(data) {
+      return data.uid is string && isValidId(data.uid)
+        && data.reminderId is string && isValidId(data.reminderId)
+        && data.reminderTitle is string && data.reminderTitle.size() >= 1 && data.reminderTitle.size() <= 120
+        && data.releaseDate is string && data.releaseDate.size() >= 8 && data.releaseDate.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.uid is string && isValidId(data.uid)
+        && data.movieId is string && isValidId(data.movieId)
+        && data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 120
+        && isSafeAssetUrl(data.posterUrl)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.eventType in [
+          'login', 'signup', 'human_verify', 'movie_open', 'movie_watch',
+          'reminder_set', 'reminder_remove', 'watchlist_add', 'watchlist_remove'
+        ]
+        && (!('targetId' in data) || isValidId(data.targetId))
+        && (!('targetTitle' in data) || (data.targetTitle is string && data.targetTitle.size() <= 120))
+        && data.deviceSummary is string && data.deviceSummary.size() <= 120
+        && data.humanVerified is bool
+        && data.createdAt is timestamp;
+    }
+
     function isValidAdminRecord(data, targetUid) {
       return data.keys().hasAll(['uid', 'email', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'createdAt'])
@@ -122,17 +182,21 @@ service cloud.firestore {
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
         && data.preferredLanguage in ['EN', 'HI']
         && data.emailVerified is bool
+        && (!('humanVerified' in data) || data.humanVerified is bool)
+        && (!('accountStatus' in data) || data.accountStatus in ['active', 'suspended'])
+        && (!('deviceSummary' in data) || (data.deviceSummary is string && data.deviceSummary.size() <= 120))
+        && (!('lastWatchedTitle' in data) || (data.lastWatchedTitle is string && data.lastWatchedTitle.size() <= 120))
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp)
+        && (!('watchedCount' in data) || (data.watchedCount is int && data.watchedCount >= 0 && data.watchedCount <= 100000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     // --- /movies/{movieId} ---
     match /movies/{movieId} {
-      // Viewers can read published titles; sole admin can also read drafts.
       allow get: if isValidId(movieId) && (resource.data.isPublished == true || isAdmin());
       allow list: if resource.data.isPublished == true || isAdmin();
 
-      // Strictly sole verified admin write access
       allow create: if isSignedIn()
         && isValidId(movieId)
         && isValidMovie(incoming())
@@ -161,27 +225,146 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && isAdmin()
-        && (
-          // Action: Edit movie metadata and media references
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'synopsis', 'category', 'isPremium', 'accessTier', 'isFeatured', 'isPublished',
-            'language', 'genres', 'releaseYear', 'duration', 'rating', 'quality',
-            'posterUrl', 'backdropUrl', 'embedUrl', 'embedProvider', 'mediaSource',
-            'videoUrl', 'trailerUrl', 'videoFileId', 'trailerFileId', 'posterFileId',
-            'videoSizeBytes', 'videoMimeType', 'cast', 'imdbId', 'tmdbId', 'updatedAt'
-          ])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'synopsis', 'category', 'isPremium', 'accessTier', 'isFeatured', 'isPublished',
+          'language', 'genres', 'releaseYear', 'duration', 'rating', 'quality',
+          'posterUrl', 'backdropUrl', 'embedUrl', 'embedProvider', 'mediaSource',
+          'videoUrl', 'trailerUrl', 'videoFileId', 'trailerFileId', 'posterFileId',
+          'videoSizeBytes', 'videoMimeType', 'cast', 'imdbId', 'tmdbId', 'updatedAt'
+        ]);
 
       allow delete: if isValidId(movieId) && isAdmin();
     }
 
+    // --- /reminders/{reminderId} (Upcoming Movie Reminders) ---
+    match /reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && (resource.data.isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(reminderId)
+        && isValidReminder(incoming())
+        && incoming().keys().hasAll([
+          'title', 'synopsis', 'posterUrl', 'releaseDate',
+          'showOnHome', 'isPublished', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'synopsis', 'posterUrl', 'backdropUrl', 'releaseDate',
+          'trailerUrl', 'countdownBadge', 'imdbId', 'tmdbId', 'showOnHome', 'isPublished',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(reminderId)
+        && isValidReminder(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'synopsis', 'posterUrl', 'backdropUrl', 'releaseDate',
+          'trailerUrl', 'countdownBadge', 'imdbId', 'tmdbId', 'showOnHome', 'isPublished', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(reminderId) && isAdmin();
+    }
+
+    // --- /user_reminders/{subId} (Owner subscriptions + admin analytics) ---
+    match /user_reminders/{subId} {
+      allow get: if isValidId(subId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(subId)
+        && isValidUserReminder(incoming())
+        && incoming().keys().hasAll(['uid', 'reminderId', 'reminderTitle', 'releaseDate', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'reminderId', 'reminderTitle', 'releaseDate', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && subId == request.auth.uid + '_' + incoming().reminderId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(subId)
+        && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+    }
+
+    // --- /watchlist/{itemId} (Owner saved movies + admin analytics) ---
+    match /watchlist/{itemId} {
+      allow get: if isValidId(itemId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(itemId)
+        && isValidWatchlistItem(incoming())
+        && incoming().keys().hasAll(['uid', 'movieId', 'movieTitle', 'posterUrl', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'movieId', 'movieTitle', 'posterUrl', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && itemId == request.auth.uid + '_' + incoming().movieId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(itemId)
+        && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+    }
+
+    // --- /audit_logs/{logId} (Append-only user activity; readable/listable ONLY by sole admin) ---
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().keys().hasAll(['uid', 'displayName', 'eventType', 'deviceSummary', 'humanVerified', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'eventType', 'targetId', 'targetTitle', 'deviceSummary', 'humanVerified', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // --- /user_notifications/{notifId} (Admin-sent plan gifts & welcome messages) ---
+    match /user_notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isAdmin()
+        && isValidId(notifId)
+        && isValidUserNotification(incoming())
+        && incoming().keys().hasAll(['uid', 'kind', 'title', 'message', 'isRead', 'createdByUid', 'createdAt'])
+        && incoming().keys().hasOnly([
+          'uid', 'kind', 'title', 'message', 'planId', 'planName', 'expiresLabel',
+          'isRead', 'readAt', 'createdByUid', 'createdAt'
+        ])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().isRead == false
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(notifId)
+        && isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().isRead is bool
+        && (!('readAt' in incoming()) || incoming().readAt is timestamp)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']);
+
+      allow delete: if isValidId(notifId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+    }
+
     // --- /admins/{uid} ---
     match /admins/{uid} {
-      // Users may only check whether their own UID holds an admin record
       allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
       allow list: if false;
 
-      // Only the bootstrapped verified admin email can manage admin registry
       allow create: if isValidId(uid)
         && isBootstrappedAdmin()
         && isValidAdminRecord(incoming(), uid)
@@ -231,19 +414,36 @@ service cloud.firestore {
         && isOwner(uid)
         && isValidUserDirectory(incoming(), uid)
         && incoming().keys().hasAll(['uid', 'displayName', 'preferredLanguage', 'emailVerified', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'emailVerified', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly([
+          'uid', 'displayName', 'preferredLanguage', 'emailVerified',
+          'humanVerified', 'accountStatus', 'deviceSummary', 'lastWatchedTitle',
+          'lastLoginAt', 'watchedCount', 'createdAt', 'updatedAt'
+        ])
+        && (!('accountStatus' in incoming()) || incoming().accountStatus == 'active')
         && incoming().emailVerified == request.auth.token.email_verified
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isValidId(uid)
-        && isVerified()
-        && isOwner(uid)
         && isValidUserDirectory(incoming(), uid)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'emailVerified', 'updatedAt']);
+        && (
+          (
+            isVerified()
+            && isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'preferredLanguage', 'emailVerified',
+              'humanVerified', 'deviceSummary', 'lastWatchedTitle',
+              'lastLoginAt', 'watchedCount', 'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])
+          )
+        );
 
       allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
     }

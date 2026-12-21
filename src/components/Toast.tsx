@@ -17,27 +17,27 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl ${
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md ${
             toast.tone === 'error'
-              ? 'border-red-500/40 bg-[#1a1112] text-red-200'
+              ? 'border-[#C81D1A]/75 bg-[#180505]/96 text-red-100'
               : toast.tone === 'success'
-                ? 'border-[#c8f31d]/45 bg-[#141712] text-[#f3ffe0]'
-                : 'border-[#24282e] bg-[#141619] text-white'
+                ? 'border-[#C81D1A]/60 bg-[#0b0404]/96 text-white'
+                : 'border-[#6B0B0A]/60 bg-[#0a0a0b]/96 text-white'
           }`}
         >
           {toast.tone === 'error' ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E02420]" />
           ) : toast.tone === 'success' ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#c8f31d]" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#C81D1A]" />
           ) : (
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#c8f31d]" />
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C81D1A]" />
           )}
           <span className="flex-1 leading-relaxed">{toast.text}</span>
           <button
             type="button"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
-            className="shrink-0 text-[#9ca3af] hover:text-white"
+            className="shrink-0 text-[#a1a1aa] hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -85,7 +85,7 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0c0e]/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/88 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tcd-auth-modal-title"
@@ -93,36 +93,37 @@ export function AuthModal({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#24282e] bg-[#141619] p-5 shadow-2xl sm:p-7">
+      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#6B0B0A]/70 bg-[#050202] p-5 shadow-[0_24px_80px_-24px_rgba(200,29,26,0.45)] sm:p-7">
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
           aria-label="Close sign in dialog"
-          className="absolute top-3.5 right-3.5 flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#9ca3af] transition-colors hover:bg-white/10 hover:text-white"
+          className="absolute top-3.5 right-3.5 flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#a1a1aa] transition-colors hover:bg-[#6B0B0A]/30 hover:text-white"
         >
           <X className="h-5 w-5" />
         </button>
 
         <img
-          src="/tcd-logo-white.png"
+          src="/tcd-crimson-logo.png"
           alt="TCD"
-          width={600}
-          height={209}
+          width={760}
+          height={372}
           decoding="async"
-          className="h-5 w-auto select-none object-contain"
+          className="h-11 w-auto select-none object-contain"
         />
-        <h2 id="tcd-auth-modal-title" className="mt-1 font-display text-2xl font-bold text-white">
+        <h2 id="tcd-auth-modal-title" className="tcd-display-grunge mt-2 text-3xl text-white">
           {title}
         </h2>
-        <p className="mt-1.5 text-sm text-[#9ca3af]">{subtitle}</p>
+        <p className="mt-1.5 text-sm text-[#a1a1aa]">{subtitle}</p>
 
         {/* Google Sign-In */}
         <button
           type="button"
+          data-spark="normal"
           onClick={handleGoogle}
           disabled={busy}
-          className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0b0c0e] transition-colors hover:bg-[#f3f4f6] disabled:opacity-60"
+          className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#000000] transition-colors hover:bg-[#f3f4f6] disabled:opacity-60"
         >
           {busy ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -150,23 +151,23 @@ export function AuthModal({
         </button>
 
         <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#24282e]" />
-          <span className="text-[11px] font-semibold tracking-wider text-[#9ca3af]">OR EMAIL</span>
-          <div className="h-px flex-1 bg-[#24282e]" />
+          <div className="h-px flex-1 bg-[#2a1111]" />
+          <span className="tcd-display-label text-xs text-[#a1a1aa]">OR EMAIL</span>
+          <div className="h-px flex-1 bg-[#2a1111]" />
         </div>
 
         {/* Mode toggle tabs */}
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-[#0b0c0e] p-1">
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-[#0d0505] p-1">
           <button
             type="button"
             onClick={() => {
               setMode('signin');
               setError(null);
             }}
-            className={`min-h-[38px] rounded-md text-xs font-semibold transition-colors ${
+            className={`tcd-display-label min-h-[38px] rounded-md text-sm transition-colors ${
               mode === 'signin'
-                ? 'bg-[#1b1e23] text-[#c8f31d]'
-                : 'text-[#9ca3af] hover:text-white'
+                ? 'bg-[#6B0B0A]/65 text-white'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
             Sign In
@@ -177,10 +178,10 @@ export function AuthModal({
               setMode('signup');
               setError(null);
             }}
-            className={`min-h-[38px] rounded-md text-xs font-semibold transition-colors ${
+            className={`tcd-display-label min-h-[38px] rounded-md text-sm transition-colors ${
               mode === 'signup'
-                ? 'bg-[#1b1e23] text-[#c8f31d]'
-                : 'text-[#9ca3af] hover:text-white'
+                ? 'bg-[#6B0B0A]/65 text-white'
+                : 'text-[#a1a1aa] hover:text-white'
             }`}
           >
             Create Account
@@ -196,7 +197,7 @@ export function AuthModal({
               placeholder="Your name"
               required
               maxLength={80}
-              className="min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3.5 text-sm text-white placeholder-[#71717a] focus:border-[#C81D1A] focus:outline-none"
             />
           )}
           <input
@@ -206,7 +207,7 @@ export function AuthModal({
             placeholder="Email address"
             required
             autoComplete="email"
-            className="min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none"
+            className="min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3.5 text-sm text-white placeholder-[#71717a] focus:border-[#C81D1A] focus:outline-none"
           />
           <input
             type="password"
@@ -216,24 +217,25 @@ export function AuthModal({
             required
             minLength={6}
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            className="min-h-[44px] w-full rounded-lg border border-[#24282e] bg-[#0b0c0e] px-3.5 text-sm text-white placeholder-[#9ca3af] focus:border-[#c8f31d] focus:outline-none"
+            className="min-h-[44px] w-full rounded-lg border border-[#2a1111] bg-[#000000] px-3.5 text-sm text-white placeholder-[#71717a] focus:border-[#C81D1A] focus:outline-none"
           />
 
           {error && (
-            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+            <p role="alert" className="rounded-lg border border-[#C81D1A]/60 bg-[#6B0B0A]/25 px-3 py-2 text-xs text-red-100">
               {error}
             </p>
           )}
           {notice && (
-            <p className="rounded-lg border border-[#c8f31d]/40 bg-[#c8f31d]/10 px-3 py-2 text-xs text-[#e5ff78]">
+            <p className="rounded-lg border border-[#C81D1A]/50 bg-[#6B0B0A]/20 px-3 py-2 text-xs text-white">
               {notice}
             </p>
           )}
 
           <button
             type="submit"
+            data-spark="normal"
             disabled={busy}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#c8f31d] bg-[#c8f31d] px-5 py-2.5 text-sm font-bold text-[#0b0c0e] transition-colors hover:bg-[#d7ff36] disabled:opacity-60"
+            className="tcd-display-label flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#C81D1A] bg-[#C81D1A] px-5 py-2.5 text-sm text-white transition-colors hover:bg-[#E02420] disabled:opacity-60"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
             <span>{mode === 'signin' ? 'Sign In with Email' : 'Create Viewer Account'}</span>

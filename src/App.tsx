@@ -1,4 +1,4 @@
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Crown, Loader2, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminConsole } from './components/AdminConsole';
@@ -11,12 +11,24 @@ import { MovieCard } from './components/MovieCard';
 import { MovieDetailView } from './components/MovieDetailView';
 import { Navbar } from './components/Navbar';
 import { PremiumPlansView } from './components/PremiumPlansView';
+import { SparkBurstOverlay } from './components/SparkBurstOverlay';
+import { SubscriptionWelcomeModal } from './components/SubscriptionWelcomeModal';
 import { ToastStack } from './components/Toast';
+import { UpcomingRemindersRail } from './components/UpcomingRemindersRail';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SubscriptionProvider, useSubscription } from './contexts/SubscriptionContext';
+import { toggleUserReminderSubscription } from './lib/analytics';
 import { STARTER_CATALOG_ITEMS, UI_COPY } from './lib/constants';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
-import type { MovieRecord, NavSection, StreamingFilter, ToastMessage, UILanguage } from './lib/types';
+import type {
+  MovieRecord,
+  NavSection,
+  StreamingFilter,
+  ToastMessage,
+  UILanguage,
+  UpcomingReminder,
+  UserNotificationEntry,
+} from './lib/types';
 
 function readRoute(): { mode: 'public' | 'premium' | 'admin'; movieId: string | null } {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -41,11 +53,16 @@ const LOCAL_PREVIEW_MOVIES: MovieRecord[] = STARTER_CATALOG_ITEMS.map((item, idx
 }));
 
 function TrendCallDoomApp() {
-  const { syncPreferredLanguage } = useAuth();
-  const { returnNotice, retryReturnCheck, dismissReturnNotice } = useSubscription();
+  const { user, syncPreferredLanguage } = useAuth();
+  const { returnNotice, retryReturnCheck, dismissReturnNotice, refreshEntitlements } = useSubscription();
   const [route, setRoute] = useState(readRoute);
   const [catalog, setCatalog] = useState<MovieRecord[]>(LOCAL_PREVIEW_MOVIES);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [reminders, setReminders] = useState<UpcomingReminder[]>([]);
+  const [subscribedReminderIds, setSubscribedReminderIds] = useState<Set<string>>(new Set());
+  const [notifications, setNotifications] = useState<UserNotificationEntry[]>([]);
+  const [activeNotification, setActiveNotification] = useState<UserNotificationEntry | null>(null);
+  const shownNotifIdsRef = useRef<Set<string>>(new Set());
   const [activeNav, setActiveNav] = useState<NavSection>(
     () => (readRoute().mode === 'premium' ? 'premium' : 'home'),
   );
@@ -96,7 +113,7 @@ function TrendCallDoomApp() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [activeNav]);
 
-  // Real-time live sync listener across all viewers & devices (bounded with limit(60))
+  // Real-time live sync listener for published movies
   useEffect(() => {
     const liveQuery = query(
       collection(db, 'movies'),
@@ -132,6 +149,143 @@ function TrendCallDoomApp() {
     );
     return unsubscribe;
   }, []);
+
+  // Real-time listener for published upcoming movie reminders
+  useEffect(() => {
+    const remQuery = query(
+      collection(db, 'reminders'),
+      where('isPublished', '==', true),
+      limit(24),
+    );
+    const unsubscribe = onSnapshot(
+      remQuery,
+      (snap) => {
+        const list: UpcomingReminder[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<UpcomingReminder, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const ta = new Date(a.releaseDate).getTime() || 0;
+          const tb = new Date(b.releaseDate).getTime() || 0;
+          return ta - tb;
+        });
+        setReminders(list);
+      },
+      () => {
+        setReminders([]);
+      },
+    );
+    return unsubscribe;
+  }, []);
+
+  // Sync current authenticated user's subscribed reminders
+  useEffect(() => {
+    if (!user) {
+      setSubscribedReminderIds(new Set());
+      return;
+    }
+    const subQuery = query(
+      collection(db, 'user_reminders'),
+      where('uid', '==', user.uid),
+      limit(60),
+    );
+    const unsubscribe = onSnapshot(
+      subQuery,
+      (snap) => {
+        const next = new Set<string>();
+        snap.docs.forEach((d) => {
+          const remId = d.data()?.reminderId as string | undefined;
+          if (remId) next.add(remId);
+        });
+        setSubscribedReminderIds(next);
+      },
+      () => {
+        setSubscribedReminderIds(new Set());
+      },
+    );
+    return unsubscribe;
+  }, [user]);
+
+  // Real-time listener for user plan gift & welcome notifications
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setActiveNotification(null);
+      shownNotifIdsRef.current.clear();
+      return;
+    }
+    const notifQuery = query(
+      collection(db, 'user_notifications'),
+      where('uid', '==', user.uid),
+      limit(25),
+    );
+    const unsubscribe = onSnapshot(
+      notifQuery,
+      (snap) => {
+        const list: UserNotificationEntry[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<UserNotificationEntry, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const ta = (a.createdAt as { seconds?: number })?.seconds || 0;
+          const tb = (b.createdAt as { seconds?: number })?.seconds || 0;
+          return tb - ta;
+        });
+        setNotifications(list);
+
+        const nextUnread = list.find((n) => !n.isRead && !shownNotifIdsRef.current.has(n.id));
+        if (nextUnread) {
+          shownNotifIdsRef.current.add(nextUnread.id);
+          setActiveNotification(nextUnread);
+          void refreshEntitlements();
+        }
+      },
+      () => {
+        setNotifications([]);
+      },
+    );
+    return unsubscribe;
+  }, [refreshEntitlements, user]);
+
+  const markNotificationRead = useCallback(async (notif: UserNotificationEntry) => {
+    if (notif.isRead) return;
+    try {
+      await updateDoc(doc(db, 'user_notifications', notif.id), {
+        isRead: true,
+        readAt: serverTimestamp(),
+      });
+    } catch {
+      // ignore if already removed
+    }
+  }, []);
+
+  const handleToggleReminder = useCallback(
+    async (reminder: UpcomingReminder) => {
+      if (!user) {
+        setPendingPlayMovieId(null);
+        setAuthModalOpen(true);
+        notify('info', 'Sign in to get notified when this movie drops.');
+        return;
+      }
+      if (!user.emailVerified) {
+        notify('error', 'Please verify your email address before setting reminders.');
+        return;
+      }
+      const isCurrentlySet = subscribedReminderIds.has(reminder.id);
+      try {
+        const nowSet = await toggleUserReminderSubscription(reminder, isCurrentlySet);
+        notify(
+          'success',
+          nowSet
+            ? `Reminder set for "${reminder.title}".`
+            : `Removed reminder for "${reminder.title}".`,
+        );
+      } catch (err) {
+        notify('error', err instanceof Error ? err.message : 'Unable to update reminder.');
+      }
+    },
+    [notify, subscribedReminderIds, user],
+  );
 
   const handleToggleLanguage = useCallback(
     (nextLang: UILanguage) => {
@@ -260,12 +414,13 @@ function TrendCallDoomApp() {
           toasts={toasts}
           onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
         />
+        <SparkBurstOverlay />
       </>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0c0e] text-[#f8fafc]">
+    <div className="flex min-h-screen flex-col bg-[#000000] text-[#FFFFFF]">
       <Navbar
         activeNav={activeNav}
         onSelectNav={handleSelectNav}
@@ -290,6 +445,14 @@ function TrendCallDoomApp() {
           navigate('/');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        reminders={reminders}
+        subscribedReminderIds={subscribedReminderIds}
+        onToggleReminder={(rem) => void handleToggleReminder(rem)}
+        notifications={notifications}
+        onOpenNotification={(notif) => {
+          setActiveNotification(notif);
+          void markNotificationRead(notif);
+        }}
       />
 
       <main className="flex-1">
@@ -298,15 +461,15 @@ function TrendCallDoomApp() {
             <div
               className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md sm:text-sm ${
                 returnNotice.status === 'paid'
-                  ? 'border-[#c8f31d]/60 bg-[#141910]/95 text-white'
-                  : 'border-[#2f353d] bg-[#141619]/95 text-[#e5e7eb]'
+                  ? 'border-[#C81D1A]/75 bg-[#120404]/96 text-white'
+                  : 'border-[#6B0B0A]/70 bg-[#0a0404]/96 text-[#e4e4e7]'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 {returnNotice.status === 'verifying' ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#c8f31d]" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#C81D1A]" />
                 ) : returnNotice.status === 'paid' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#c8f31d]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C81D1A]" />
                 ) : (
                   <Clock className="h-4 w-4 shrink-0 text-[#f59e0b]" />
                 )}
@@ -319,7 +482,7 @@ function TrendCallDoomApp() {
                   <button
                     type="button"
                     onClick={retryReturnCheck}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#c8f31d]/70 px-3 text-[11px] font-bold text-[#c8f31d] hover:bg-[#c8f31d] hover:text-[#0b0c0e]"
+                    className="tcd-display-label inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#C81D1A] px-3 text-[11px] text-white hover:bg-[#C81D1A]"
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>Check Again</span>
@@ -330,7 +493,7 @@ function TrendCallDoomApp() {
                     type="button"
                     onClick={dismissReturnNotice}
                     aria-label="Dismiss payment status"
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#9ca3af] hover:bg-white/10 hover:text-white"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/10 hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -383,27 +546,29 @@ function TrendCallDoomApp() {
               >
                 <div className="flex items-end justify-between gap-4">
                   <div>
-                    <p className="font-display text-[11px] font-semibold tracking-[0.2em] text-[#c8f31d] sm:text-xs sm:tracking-[0.22em]">
+                    <p className="tcd-display-label text-xs text-[#C81D1A]">
                       {language === 'HI' ? 'टॉप पिक्स' : 'TOP PICKS'}
                     </p>
-                    <h2 className="mt-1 font-display text-xl font-bold tracking-tight text-white sm:text-3xl">
+                    <h2 className="tcd-display-grunge mt-0.5 text-2xl text-white sm:text-4xl">
                       {language === 'HI' ? 'ट्रेंडिंग अभी' : 'Trending Now'}
                     </h2>
                   </div>
                   <div className="hidden items-center gap-2 sm:flex">
                     <button
                       type="button"
+                      data-spark="subtle"
                       onClick={() => scrollTrending(-1)}
                       aria-label="Scroll trending left"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#24282e] bg-[#141619] text-[#d1d5db] transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d]"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#291212] bg-[#0a0404] text-[#d4d4d8] transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A]"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
+                      data-spark="subtle"
                       onClick={() => scrollTrending(1)}
                       aria-label="Scroll trending right"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#24282e] bg-[#141619] text-[#d1d5db] transition-colors hover:border-[#c8f31d] hover:text-[#c8f31d]"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#291212] bg-[#0a0404] text-[#d4d4d8] transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A]"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -426,6 +591,16 @@ function TrendCallDoomApp() {
               </section>
             )}
 
+            {/* Upcoming Movie Reminders Rail on Homepage */}
+            {!searchQuery.trim() && activeNav === 'home' && (
+              <UpcomingRemindersRail
+                reminders={reminders}
+                subscribedIds={subscribedReminderIds}
+                language={language}
+                onToggleReminder={(rem) => void handleToggleReminder(rem)}
+              />
+            )}
+
             <section
               id="catalog-section"
               className={`mx-auto max-w-7xl px-3 pb-14 sm:px-6 sm:pb-16 lg:px-8 ${
@@ -435,10 +610,10 @@ function TrendCallDoomApp() {
               {/* Section Heading + Filter Segmented Buttons */}
               <div className="flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
                 <div>
-                  <p className="font-display text-[11px] font-semibold tracking-[0.2em] text-[#c8f31d] sm:text-xs sm:tracking-[0.22em]">
+                  <p className="tcd-display-label text-xs text-[#C81D1A]">
                     {copy.onlineStreaming}
                   </p>
-                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:mt-1.5 sm:text-4xl">
+                  <h2 className="tcd-display-grunge mt-0.5 text-3xl text-white sm:text-5xl">
                     {sectionHeading}
                   </h2>
                 </div>
@@ -463,11 +638,12 @@ function TrendCallDoomApp() {
                           role="tab"
                           aria-selected={active}
                           type="button"
+                          data-spark="subtle"
                           onClick={() => setStreamingFilter(tab.id)}
-                          className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition-all duration-200 sm:px-5 ${
+                          className={`tcd-display-label min-h-[38px] shrink-0 whitespace-nowrap rounded-full px-5 text-sm transition-all duration-200 ${
                             active
-                              ? 'border border-[#c8f31d] bg-[#c8f31d] text-[#0b0c0e]'
-                              : 'border border-[#24282e] bg-[#141619] text-[#d1d5db] hover:border-[#c8f31d]/60 hover:text-white'
+                              ? 'border border-[#C81D1A] bg-[#C81D1A] text-white'
+                              : 'border border-[#291212] bg-[#0a0404] text-[#d4d4d8] hover:border-[#C81D1A]/80 hover:text-white'
                           }`}
                         >
                           {tab.label}
@@ -490,8 +666,8 @@ function TrendCallDoomApp() {
                   ))}
                 </div>
               ) : filteredCatalog.length === 0 ? (
-                <div className="tcd-fade-up mt-8 rounded-xl border border-[#24282e] bg-[#141619] px-5 py-12 text-center sm:mt-10 sm:px-6 sm:py-16">
-                  <p className="text-sm text-[#d1d5db]">{copy.noResults}</p>
+                <div className="tcd-fade-up mt-8 rounded-xl border border-[#291212] bg-[#080303] px-5 py-12 text-center sm:mt-10 sm:px-6 sm:py-16">
+                  <p className="text-sm text-[#d4d4d8]">{copy.noResults}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -499,7 +675,7 @@ function TrendCallDoomApp() {
                       setStreamingFilter('movie');
                       setSearchQuery('');
                     }}
-                    className="mt-4 min-h-[40px] rounded-full border border-[#c8f31d] px-5 text-xs font-bold text-[#c8f31d] transition-colors hover:bg-[#c8f31d] hover:text-[#0b0c0e]"
+                    className="tcd-display-label mt-4 min-h-[40px] rounded-full border border-[#C81D1A] px-5 text-sm text-[#C81D1A] transition-colors hover:bg-[#C81D1A] hover:text-white"
                   >
                     {copy.resetFilters}
                   </button>
@@ -516,21 +692,21 @@ function TrendCallDoomApp() {
               )}
             </section>
 
-            {/* Clean Single-Elevation Membership CTA Banner */}
+            {/* Clean Membership CTA Banner */}
             {activeNav === 'home' && !searchQuery.trim() && (
               <section className="mx-auto max-w-7xl px-3 pb-16 sm:px-6 sm:pb-20 lg:px-8">
-                <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#24282e] bg-[#141619] px-5 py-7 sm:flex-row sm:items-center sm:px-8 sm:py-9">
+                <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#6B0B0A]/65 bg-gradient-to-r from-[#0d0303] via-[#060202] to-[#000000] px-5 py-7 sm:flex-row sm:items-center sm:px-8 sm:py-9">
                   <div className="max-w-xl">
-                    <p className="inline-flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.2em] text-[#c8f31d]">
+                    <p className="tcd-display-label inline-flex items-center gap-1.5 text-xs text-[#C81D1A]">
                       <Crown className="h-3.5 w-3.5" />
                       <span>{language === 'HI' ? 'प्रीमियम एक्सेस' : 'MEMBERSHIP'}</span>
                     </p>
-                    <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+                    <h2 className="tcd-display-grunge mt-1 text-2xl text-white sm:text-3xl">
                       {language === 'HI'
                         ? 'सभी फिल्में और एक्सक्लूसिव टाइटल बिना रुकावट देखें'
                         : 'Unlock full HD streaming and exclusive premieres'}
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-[#9ca3af] sm:text-sm">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#a1a1aa] sm:text-sm">
                       {language === 'HI'
                         ? 'UPI से तुरंत पेमेंट करें और सभी डिवाइस पर कभी भी देखें।'
                         : 'Instant activation with UPI across mobile, tablet, and desktop.'}
@@ -538,8 +714,9 @@ function TrendCallDoomApp() {
                   </div>
                   <button
                     type="button"
+                    data-spark="strong"
                     onClick={() => handleSelectNav('premium')}
-                    className="min-h-[44px] w-full shrink-0 rounded-full bg-[#c8f31d] px-6 text-xs font-bold tracking-wide text-[#0b0c0e] transition-all duration-200 hover:scale-[1.03] hover:bg-[#d7ff36] sm:w-auto sm:px-7 sm:text-sm"
+                    className="tcd-play-pulse tcd-display-label min-h-[44px] w-full shrink-0 rounded-full bg-[#C81D1A] px-7 text-sm text-white transition-all duration-200 hover:scale-[1.03] hover:bg-[#E02420] sm:w-auto sm:px-8 sm:text-base"
                   >
                     {language === 'HI' ? 'प्लान देखें' : 'View Plans'}
                   </button>
@@ -565,7 +742,22 @@ function TrendCallDoomApp() {
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
 
+      <SubscriptionWelcomeModal
+        notification={activeNotification}
+        language={language}
+        onDismiss={(notif) => {
+          setActiveNotification(null);
+          void markNotificationRead(notif);
+        }}
+        onViewPlan={(notif) => {
+          setActiveNotification(null);
+          void markNotificationRead(notif);
+          handleSelectNav('premium');
+        }}
+      />
+
       <HumanVerifyGate language={language} />
+      <SparkBurstOverlay />
     </div>
   );
 }

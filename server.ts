@@ -1162,6 +1162,18 @@ async function startServer() {
     return 'movie';
   }
 
+  function parseOmdbReleaseDate(raw: unknown): string | null {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'N/A') return null;
+    const parsed = new Date(`${trimmed} UTC`);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const y = parsed.getUTCFullYear();
+    const m = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   app.get('/api/metadata/status', async (req, res) => {
     const admin = await requireAdminUser(req, res);
     if (!admin) return;
@@ -1397,6 +1409,8 @@ async function startServer() {
           posterUrl: posterPath ? isTrustedPosterUrl(`https://image.tmdb.org/t/p/w500${posterPath}`) : null,
           backdropUrl: backdropPath ? isTrustedPosterUrl(`https://image.tmdb.org/t/p/w1280${backdropPath}`) : null,
           trailerUrl: ytTrailer?.key ? `https://www.youtube-nocookie.com/embed/${ytTrailer.key}` : null,
+          watchTrailerUrl: ytTrailer?.key ? `https://www.youtube.com/watch?v=${ytTrailer.key}` : null,
+          releaseDate: /^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate : null,
           imdbId,
           tmdbId: id,
         });
@@ -1416,6 +1430,7 @@ async function startServer() {
 
       let backdropUrl: string | null = null;
       let trailerUrl: string | null = null;
+      let watchTrailerUrl: string | null = null;
       let tmdbId = '';
 
       // Enrich backdrop + trailer from TMDb when both keys exist
@@ -1439,7 +1454,10 @@ async function startServer() {
                   /^[a-zA-Z0-9_-]{6,20}$/.test(v.key),
               )
             : undefined;
-          if (ytTrailer?.key) trailerUrl = `https://www.youtube-nocookie.com/embed/${ytTrailer.key}`;
+          if (ytTrailer?.key) {
+            trailerUrl = `https://www.youtube-nocookie.com/embed/${ytTrailer.key}`;
+            watchTrailerUrl = `https://www.youtube.com/watch?v=${ytTrailer.key}`;
+          }
         }
       }
 
@@ -1472,6 +1490,8 @@ async function startServer() {
         posterUrl: isTrustedPosterUrl(data.Poster),
         backdropUrl,
         trailerUrl,
+        watchTrailerUrl,
+        releaseDate: parseOmdbReleaseDate(data.Released),
         imdbId: id,
         tmdbId,
       });
