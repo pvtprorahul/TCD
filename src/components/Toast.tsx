@@ -17,12 +17,12 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md ${
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl ${
             toast.tone === 'error'
-              ? 'border-[#C81D1A]/75 bg-[#180505]/96 text-red-100'
+              ? 'border-[#C81D1A]/75 bg-[#180505] text-red-100'
               : toast.tone === 'success'
-                ? 'border-[#C81D1A]/60 bg-[#0b0404]/96 text-white'
-                : 'border-[#6B0B0A]/60 bg-[#0a0a0b]/96 text-white'
+                ? 'border-[#C81D1A]/60 bg-[#0b0404] text-white'
+                : 'border-[#6B0B0A]/60 bg-[#0a0a0b] text-white'
           }`}
         >
           {toast.tone === 'error' ? (

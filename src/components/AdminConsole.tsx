@@ -18,6 +18,7 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Star,
   Trash2,
   Users,
@@ -73,8 +74,10 @@ import type {
   MovieRecord,
   UserDirectoryEntry,
 } from '../lib/types';
+import type { CoAdminEntry } from '../lib/payments';
 import { slugifyId, validateMovieForm } from '../lib/validation';
 import { AdminRemindersTab } from './AdminRemindersTab';
+import { AdminTeamTab } from './AdminTeamTab';
 import { AdminUsersAnalyticsTab } from './AdminUsersAnalyticsTab';
 
 interface AdminConsoleProps {
@@ -83,7 +86,7 @@ interface AdminConsoleProps {
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
 }
 
-type AdminTab = 'movies' | 'reminders' | 'users' | 'subscriptions';
+type AdminTab = 'movies' | 'reminders' | 'users' | 'subscriptions' | 'admins';
 
 const EMPTY_FORM: MovieFormInput = {
   title: '',
@@ -116,9 +119,10 @@ const EMPTY_FORM: MovieFormInput = {
 };
 
 export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsoleProps) {
-  const { user, authReady, isAdmin, adminChecked, signInWithGoogle, signInWithEmail, logOut } = useAuth();
+  const { user, authReady, isAdmin, isOwner, adminChecked, signInWithGoogle, signInWithEmail, logOut } = useAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('movies');
+  const [firestoreAdmins, setFirestoreAdmins] = useState<CoAdminEntry[]>([]);
 
   // Admin Login state
   const [loginEmail, setLoginEmail] = useState('');
@@ -223,6 +227,44 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
     );
     return unsubscribe;
   }, [authReady, adminChecked, isAdmin]);
+
+  // Live co-admin registry synced exclusively for the primary owner
+  useEffect(() => {
+    if (!authReady || !adminChecked || !isOwner) {
+      setFirestoreAdmins([]);
+      return;
+    }
+    const q = query(collection(db, 'admins'), limit(50));
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const list: CoAdminEntry[] = snap.docs.map((d) => {
+          const data = d.data() as { uid?: string; email?: string; createdAt?: unknown };
+          return {
+            uid: data.uid || d.id,
+            email: data.email || '',
+            createdAt: data.createdAt,
+          };
+        });
+        setFirestoreAdmins(list);
+      },
+      () => {
+        setFirestoreAdmins([]);
+      },
+    );
+    return unsubscribe;
+  }, [authReady, adminChecked, isOwner]);
+
+  const coAdminUids = useMemo(
+    () => new Set(firestoreAdmins.map((a) => a.uid)),
+    [firestoreAdmins],
+  );
+
+  useEffect(() => {
+    if (activeTab === 'admins' && !isOwner) {
+      setActiveTab('movies');
+    }
+  }, [activeTab, isOwner]);
 
   const loadOverview = useCallback(async () => {
     if (!user || !isAdmin) return;
@@ -916,7 +958,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
   return (
     <div className="min-h-screen bg-[#000000] text-[#f8fafc]">
       {/* Admin Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#2a1111] bg-[#000000]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#2a1111] bg-[#000000]/98">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <img
@@ -960,7 +1002,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               Database & Studio Console
             </h1>
             <p className="mt-1 truncate text-xs text-[#9ca3af] sm:text-sm">
-              {user.email} · Live real-time sync active across all devices.
+              {user.email} · {isOwner ? 'Primary Owner' : 'Co-Admin'} · Live real-time sync active.
             </p>
           </div>
           {activeTab === 'movies' && (
@@ -1004,11 +1046,21 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               { id: 'reminders', label: 'Reminders', icon: Bell, count: null },
               { id: 'users', label: 'Users & Analytics', icon: Users, count: mergedUsers.length },
               {
-                id: 'subscriptions',
+                id: 'subscriptions' as const,
                 label: 'Subscriptions',
                 icon: CreditCard,
                 count: overview?.activeSubscribers ?? 0,
               },
+              ...(isOwner
+                ? [
+                    {
+                      id: 'admins' as const,
+                      label: 'Admins',
+                      icon: ShieldCheck,
+                      count: firestoreAdmins.length + 1,
+                    },
+                  ]
+                : []),
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1393,6 +1445,17 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             onGrantPlan={handleGrantPlan}
             onNotify={onNotify}
             directoryRaw={directoryUsers}
+            coAdminUids={coAdminUids}
+          />
+        )}
+
+        {/* TAB 5: MANAGE CO-ADMINS (Primary Owner Only) */}
+        {activeTab === 'admins' && isOwner && (
+          <AdminTeamTab
+            ownerUser={user}
+            firestoreAdmins={firestoreAdmins}
+            mergedUsers={mergedUsers}
+            onNotify={onNotify}
           />
         )}
 
@@ -1509,7 +1572,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       {/* ADD / EDIT MOVIE MODAL (WITH IMDb/TMDb AUTO-FILL + DIRECT DEVICE CHUNKED UPLOADER) */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/85 p-2.5 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/92 p-2.5 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
@@ -2150,7 +2213,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/85 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/92 p-4"
           role="dialog"
           aria-modal="true"
         >

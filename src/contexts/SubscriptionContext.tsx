@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   checkPaymentOrderStatus,
   clearPendingOrder,
@@ -318,25 +318,36 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
-  return (
-    <SubscriptionContext.Provider
-      value={{
-        gatewayConfigured,
-        loadingConfig,
-        entitlements,
-        loadingEntitlements,
-        checkingOutId,
-        returnNotice,
-        retryReturnCheck,
-        dismissReturnNotice,
-        refreshEntitlements,
-        canWatchMovie,
-        startCheckout,
-      }}
-    >
-      {children}
-    </SubscriptionContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      gatewayConfigured,
+      loadingConfig,
+      entitlements,
+      loadingEntitlements,
+      checkingOutId,
+      returnNotice,
+      retryReturnCheck,
+      dismissReturnNotice,
+      refreshEntitlements,
+      canWatchMovie,
+      startCheckout,
+    }),
+    [
+      gatewayConfigured,
+      loadingConfig,
+      entitlements,
+      loadingEntitlements,
+      checkingOutId,
+      returnNotice,
+      retryReturnCheck,
+      dismissReturnNotice,
+      refreshEntitlements,
+      canWatchMovie,
+      startCheckout,
+    ],
   );
+
+  return <SubscriptionContext.Provider value={contextValue}>{children}</SubscriptionContext.Provider>;
 }
 
 export function useSubscription(): SubscriptionContextValue {

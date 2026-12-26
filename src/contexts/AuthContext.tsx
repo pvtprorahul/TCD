@@ -9,20 +9,21 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DESIGNATED_ADMIN_EMAIL } from '../lib/constants';
 import {
   getPrivacySafeDeviceSummary,
   isHumanVerifiedInSession,
   recordAuditEvent,
 } from '../lib/analytics';
-import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
 import type { UILanguage } from '../lib/types';
 
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  isOwner: boolean;
   adminChecked: boolean;
   signInWithGoogle: () => Promise<User>;
   signInWithEmail: (email: string, password: string) => Promise<User>;
@@ -37,11 +38,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
+  const profileEnsuredUidRef = useRef<string | null>(null);
 
   const checkAdminRole = useCallback(async (currentUser: User | null): Promise<boolean> => {
     if (!currentUser) {
       setIsAdmin(false);
+      setIsOwner(false);
       setAdminChecked(true);
       return false;
     }
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Admin access strictly requires a verified email to prevent spoofing
     if (!currentUser.emailVerified) {
       setIsAdmin(false);
+      setIsOwner(false);
       setAdminChecked(true);
       return false;
     }
@@ -58,10 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (emailMatches) {
       setIsAdmin(true);
+      setIsOwner(true);
       setAdminChecked(true);
       return true;
     }
 
+    setIsOwner(false);
     try {
       const snap = await getDoc(doc(db, 'admins', currentUser.uid));
       const allowed = snap.exists();
@@ -75,70 +82,76 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const ensureViewerProfile = useCallback(async (currentUser: User, preferredLanguage: UILanguage = 'EN') => {
-    // Firestore rules require verified email for profile writes; skip silently for unverified email sign-ups
-    if (!currentUser.emailVerified || !currentUser.email) return;
+  const ensureViewerProfile = useCallback(
+    async (currentUser: User, preferredLanguage: UILanguage = 'EN', force = false) => {
+      // Firestore rules require verified email for profile writes; skip silently for unverified email sign-ups
+      if (!currentUser.emailVerified || !currentUser.email) return;
+      if (!force && profileEnsuredUidRef.current === currentUser.uid) return;
+      profileEnsuredUidRef.current = currentUser.uid;
 
-    const path = `users/${currentUser.uid}/private/profile`;
-    try {
-      const profileRef = doc(db, 'users', currentUser.uid, 'private', 'profile');
-      const existingSnap = await getDoc(profileRef);
-      const safeName = (currentUser.displayName || currentUser.email.split('@')[0] || 'Viewer').slice(0, 80);
-
-      if (!existingSnap.exists()) {
-        await setDoc(profileRef, {
-          uid: currentUser.uid,
-          displayName: safeName,
-          email: currentUser.email,
-          preferredLanguage,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      // Sync non-PII directory record (strictly listable only by sole admin)
-      const dirRef = doc(db, 'user_directory', currentUser.uid);
-      const dirSnap = await getDoc(dirRef);
-      if (!dirSnap.exists()) {
-        await setDoc(dirRef, {
-          uid: currentUser.uid,
-          displayName: safeName,
-          preferredLanguage,
-          emailVerified: true,
-          humanVerified: isHumanVerifiedInSession(),
-          accountStatus: 'active',
-          deviceSummary: getPrivacySafeDeviceSummary(),
-          lastLoginAt: serverTimestamp(),
-          watchedCount: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        await updateDoc(dirRef, {
-          displayName: safeName,
-          emailVerified: true,
-          humanVerified: isHumanVerifiedInSession(),
-          deviceSummary: getPrivacySafeDeviceSummary(),
-          lastLoginAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } catch (error) {
-      // Log via structured handler without blocking viewer playback
+      const path = `users/${currentUser.uid}/private/profile`;
       try {
-        handleFirestoreError(error, OperationType.WRITE, path);
-      } catch {
-        // Non-fatal for playback flow
+        const profileRef = doc(db, 'users', currentUser.uid, 'private', 'profile');
+        const existingSnap = await getDoc(profileRef);
+        const safeName = (currentUser.displayName || currentUser.email.split('@')[0] || 'Viewer').slice(0, 80);
+
+        if (!existingSnap.exists()) {
+          await setDoc(profileRef, {
+            uid: currentUser.uid,
+            displayName: safeName,
+            email: currentUser.email,
+            preferredLanguage,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        // Sync non-PII directory record (strictly listable only by sole admin)
+        const dirRef = doc(db, 'user_directory', currentUser.uid);
+        const dirSnap = await getDoc(dirRef);
+        if (!dirSnap.exists()) {
+          await setDoc(dirRef, {
+            uid: currentUser.uid,
+            displayName: safeName,
+            preferredLanguage,
+            emailVerified: true,
+            humanVerified: isHumanVerifiedInSession(),
+            accountStatus: 'active',
+            deviceSummary: getPrivacySafeDeviceSummary(),
+            lastLoginAt: serverTimestamp(),
+            watchedCount: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(dirRef, {
+            displayName: safeName,
+            emailVerified: true,
+            humanVerified: isHumanVerifiedInSession(),
+            deviceSummary: getPrivacySafeDeviceSummary(),
+            lastLoginAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        // Log via structured handler without blocking viewer playback
+        try {
+          handleFirestoreError(error, OperationType.WRITE, path);
+        } catch {
+          // Non-fatal for playback flow
+        }
       }
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
-    testConnection();
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      if (!nextUser) {
+        profileEnsuredUidRef.current = null;
+      }
       setUser(nextUser);
       setAuthReady(true);
-      setAdminChecked(false);
       await checkAdminRole(nextUser);
       if (nextUser && nextUser.emailVerified) {
         void ensureViewerProfile(nextUser);
@@ -150,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async (): Promise<User> => {
     const result = await signInWithPopup(auth, googleProvider);
     await checkAdminRole(result.user);
-    await ensureViewerProfile(result.user);
+    await ensureViewerProfile(result.user, 'EN', true);
     void recordAuditEvent('login');
     return result.user;
   }, [checkAdminRole, ensureViewerProfile]);
@@ -160,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await signInWithEmailAndPassword(auth, email.trim(), password);
       await checkAdminRole(result.user);
       if (result.user.emailVerified) {
-        await ensureViewerProfile(result.user);
+        await ensureViewerProfile(result.user, 'EN', true);
         void recordAuditEvent('login');
       }
       return result.user;
@@ -188,7 +201,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logOut = useCallback(async () => {
     await signOut(auth);
+    profileEnsuredUidRef.current = null;
     setIsAdmin(false);
+    setIsOwner(false);
   }, []);
 
   const syncPreferredLanguage = useCallback(async (lang: UILanguage) => {
@@ -198,7 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const snap = await getDoc(profileRef);
       if (!snap.exists()) {
-        await ensureViewerProfile(currentUser, lang);
+        await ensureViewerProfile(currentUser, lang, true);
         return;
       }
       const currentName = (snap.data()?.displayName as string) || currentUser.displayName || 'Viewer';
@@ -219,23 +234,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [ensureViewerProfile]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        authReady,
-        isAdmin,
-        adminChecked,
-        signInWithGoogle,
-        signInWithEmail,
-        signUpWithEmail,
-        logOut,
-        syncPreferredLanguage,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      user,
+      authReady,
+      isAdmin,
+      isOwner,
+      adminChecked,
+      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
+      logOut,
+      syncPreferredLanguage,
+    }),
+    [
+      user,
+      authReady,
+      isAdmin,
+      isOwner,
+      adminChecked,
+      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
+      logOut,
+      syncPreferredLanguage,
+    ],
   );
+
+  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

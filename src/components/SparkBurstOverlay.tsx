@@ -35,22 +35,25 @@ export function SparkBurstOverlay() {
     let particles: SparkParticle[] = [];
     let rafId: number | null = null;
     let lastTime = 0;
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      canvas.style.width = `${viewW}px`;
+      canvas.style.height = `${viewH}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
     window.addEventListener('resize', resize, { passive: true });
 
     const spawnBurst = (evt: SparkBurstEvent) => {
-      const count = evt.intensity === 'strong' ? 18 : evt.intensity === 'subtle' ? 8 : 13;
+      const count = evt.intensity === 'strong' ? 16 : evt.intensity === 'subtle' ? 7 : 11;
       const speedScale = evt.intensity === 'strong' ? 1.25 : evt.intensity === 'subtle' ? 0.72 : 1;
 
       for (let i = 0; i < count; i++) {
@@ -74,8 +77,8 @@ export function SparkBurstOverlay() {
       }
 
       // Cap total concurrent particles so mobile stays locked at 60fps
-      if (particles.length > 140) {
-        particles = particles.slice(-140);
+      if (particles.length > 100) {
+        particles = particles.slice(-100);
       }
 
       if (rafId === null) {
@@ -88,9 +91,10 @@ export function SparkBurstOverlay() {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, viewW, viewH);
 
-      const next: SparkParticle[] = [];
+      let writeIdx = 0;
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         p.life -= dt;
@@ -104,10 +108,12 @@ export function SparkBurstOverlay() {
 
         const alpha = Math.max(0, p.life / p.maxLife);
         const scale = 0.4 + 0.6 * alpha;
-        ctx.save();
+        const angle = p.shape === 'diamond' ? p.rotation + Math.PI / 4 : p.rotation;
+        const cos = Math.cos(angle) * dpr;
+        const sin = Math.sin(angle) * dpr;
+
         ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.shape === 'diamond' ? p.rotation + Math.PI / 4 : p.rotation);
+        ctx.setTransform(cos, sin, -sin, cos, p.x * dpr, p.y * dpr);
         ctx.fillStyle = p.color;
         const s = p.size * scale;
         if (p.shape === 'rect') {
@@ -115,15 +121,16 @@ export function SparkBurstOverlay() {
         } else {
           ctx.fillRect(-s * 0.5, -s * 0.5, s, s);
         }
-        ctx.restore();
-        next.push(p);
+        particles[writeIdx++] = p;
       }
 
-      particles = next;
+      particles.length = writeIdx;
+      ctx.globalAlpha = 1;
       if (particles.length > 0) {
         rafId = window.requestAnimationFrame(tick);
       } else {
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewW, viewH);
         rafId = null;
       }
     };
@@ -132,10 +139,11 @@ export function SparkBurstOverlay() {
 
     // Auto-burst on any element opted in via data-spark or interactive movie/player/play buttons
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as Element | null;
       if (!target) return;
       const sparkEl = target.closest(
-        '[data-spark], [data-tcd-control], [data-movie-card], button',
+        '[data-spark], [data-tcd-control], [data-movie-card]',
       );
       if (!sparkEl) return;
       const explicit = sparkEl.getAttribute('data-spark');

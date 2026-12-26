@@ -360,10 +360,10 @@ service cloud.firestore {
       allow delete: if isValidId(notifId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
     }
 
-    // --- /admins/{uid} ---
+    // --- /admins/{uid} (Owner manages co-admins; users can check only their own record) ---
     match /admins/{uid} {
-      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
-      allow list: if false;
+      allow get: if isValidId(uid) && (isBootstrappedAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isBootstrappedAdmin();
 
       allow create: if isValidId(uid)
         && isBootstrappedAdmin()

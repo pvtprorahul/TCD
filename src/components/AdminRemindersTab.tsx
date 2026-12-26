@@ -524,7 +524,7 @@ export function AdminRemindersTab({ adminUser, adminUid, onNotify }: AdminRemind
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/88 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/92 p-4"
         >
           <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#6B0B0A] bg-[#050202] p-5 shadow-2xl sm:p-6">
             <button

@@ -164,3 +164,66 @@ export async function checkPaymentOrderStatus(
   }
   return data;
 }
+
+export interface CoAdminEntry {
+  uid: string;
+  email: string;
+  displayName?: string;
+  addedBy?: string;
+  createdAt?: string | unknown;
+}
+
+export async function fetchCoAdmins(
+  user: User,
+): Promise<{ ownerEmail: string; coAdmins: CoAdminEntry[] }> {
+  const token = await user.getIdToken();
+  const res = await fetch('/api/admin/co-admins', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await res.json()) as {
+    ownerEmail?: string;
+    coAdmins?: CoAdminEntry[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to load admin team.');
+  }
+  return {
+    ownerEmail: data.ownerEmail || '',
+    coAdmins: Array.isArray(data.coAdmins) ? data.coAdmins : [],
+  };
+}
+
+export async function addServerCoAdmin(
+  user: User,
+  payload: { uid: string; email: string; displayName?: string },
+): Promise<CoAdminEntry[]> {
+  const token = await user.getIdToken();
+  const res = await fetch('/api/admin/co-admins', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as { coAdmins?: CoAdminEntry[]; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to register co-admin on server.');
+  }
+  return Array.isArray(data.coAdmins) ? data.coAdmins : [];
+}
+
+export async function removeServerCoAdmin(user: User, uid: string): Promise<CoAdminEntry[]> {
+  const token = await user.getIdToken();
+  const res = await fetch(`/api/admin/co-admins/${encodeURIComponent(uid)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await res.json()) as { coAdmins?: CoAdminEntry[]; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to remove co-admin on server.');
+  }
+  return Array.isArray(data.coAdmins) ? data.coAdmins : [];
+}
+

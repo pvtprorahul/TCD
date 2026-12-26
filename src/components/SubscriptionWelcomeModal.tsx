@@ -38,7 +38,7 @@ export function SubscriptionWelcomeModal({
       role="dialog"
       aria-modal="true"
       aria-label={notification.title}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#000000]/86 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#000000]/92 p-4"
     >
       <div className="tcd-fade-up relative w-full max-w-md overflow-hidden rounded-2xl border border-[#C81D1A]/80 bg-gradient-to-b from-[#170505] via-[#090202] to-[#000000] p-6 text-center shadow-[0_24px_90px_-15px_rgba(200,29,26,0.65)] sm:p-7">
         <button

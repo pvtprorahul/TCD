@@ -109,7 +109,7 @@ export function Navbar({
     <header
       className={`fixed top-0 right-0 left-0 z-40 transition-colors duration-200 ${
         scrolled || mobileMenuOpen || searchOpen
-          ? 'border-b border-[#6B0B0A]/55 bg-[#000000]/96 backdrop-blur-md'
+          ? 'border-b border-[#6B0B0A]/55 bg-[#000000]/97'
           : 'bg-gradient-to-b from-[#000000]/95 via-[#000000]/65 to-transparent'
       }`}
     >
@@ -197,7 +197,7 @@ export function Navbar({
             </button>
 
             {bellOpen && (
-              <div className="tcd-slide-down absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#6B0B0A]/75 bg-[#050202]/98 shadow-[0_24px_60px_-15px_rgba(200,29,26,0.45)] backdrop-blur-md">
+              <div className="tcd-slide-down absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#6B0B0A]/75 bg-[#050202] shadow-[0_24px_60px_-15px_rgba(200,29,26,0.45)]">
                 <div className="flex items-center gap-1 border-b border-[#291212] p-2">
                   <button
                     type="button"
@@ -428,7 +428,7 @@ export function Navbar({
 
       {/* Expandable Inline Search Bar */}
       {searchOpen && (
-        <div className="tcd-slide-down border-t border-[#291212] bg-[#000000]/98 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
+        <div className="tcd-slide-down border-t border-[#291212] bg-[#000000] px-4 py-3 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-full border border-[#6B0B0A]/60 bg-[#0a0404] px-4 focus-within:border-[#C81D1A]">
             <Search className="h-4 w-4 shrink-0 text-[#C81D1A]" />
             <input
@@ -456,7 +456,7 @@ export function Navbar({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="tcd-slide-down border-t border-[#291212] bg-[#000000]/98 px-4 py-3 backdrop-blur-md lg:hidden"
+          className="tcd-slide-down border-t border-[#291212] bg-[#000000] px-4 py-3 lg:hidden"
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (

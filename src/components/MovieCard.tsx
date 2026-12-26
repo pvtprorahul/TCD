@@ -1,4 +1,5 @@
 import { Clock, Play, Star } from 'lucide-react';
+import { memo } from 'react';
 import { resolveMovieTier } from '../contexts/SubscriptionContext';
 import { CROP_ZOOM_POSTERS } from '../lib/constants';
 import type { MovieRecord } from '../lib/types';
@@ -10,10 +11,10 @@ interface MovieCardProps {
   index?: number;
 }
 
-export function MovieCard({ movie, onSelect, index = 0 }: MovieCardProps) {
+export const MovieCard = memo(function MovieCard({ movie, onSelect, index = 0 }: MovieCardProps) {
   const needsCropZoom = CROP_ZOOM_POSTERS.has(movie.posterUrl);
   const tier = resolveMovieTier(movie);
-  const delayMs = Math.min(index, 10) * 40;
+  const delayMs = Math.min(index, 8) * 35;
 
   return (
     <button
@@ -26,7 +27,7 @@ export function MovieCard({ movie, onSelect, index = 0 }: MovieCardProps) {
       aria-label={`Open ${movie.title} (${movie.releaseYear})`}
     >
       {/* 3:4 Portrait Poster */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#0a0a0b] ring-1 ring-white/[0.08] transition-all duration-300 group-hover:ring-[#C81D1A] group-hover:shadow-[0_14px_34px_-10px_rgba(200,29,26,0.42)]">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#0a0a0b] ring-1 ring-white/[0.08] transition-[box-shadow,border-color] duration-200 group-hover:ring-[#C81D1A] group-hover:shadow-[0_14px_34px_-10px_rgba(200,29,26,0.42)]">
         <SmartPoster
           src={movie.posterUrl}
           alt={movie.title}
@@ -50,13 +51,13 @@ export function MovieCard({ movie, onSelect, index = 0 }: MovieCardProps) {
 
         {/* Hover play ring with sharp crimson pulse */}
         <div className="absolute inset-0 flex items-center justify-center bg-[#000000]/50 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-          <span className="tcd-play-pulse flex h-12 w-12 scale-90 items-center justify-center rounded-full border-2 border-[#C81D1A] bg-[#000000]/85 text-white transition-transform duration-200 group-hover:scale-100 sm:h-13 sm:w-13">
+          <span className="tcd-play-pulse flex h-12 w-12 scale-90 items-center justify-center rounded-full border-2 border-[#C81D1A] bg-[#000000]/90 text-white transition-transform duration-200 group-hover:scale-100 sm:h-13 sm:w-13">
             <Play className="ml-0.5 h-4 w-4 fill-[#C81D1A] text-[#C81D1A] sm:h-5 sm:w-5" />
           </span>
         </div>
 
         {/* Quiet corner rating for quick mobile scanning */}
-        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-[#000000]/88 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white ring-1 ring-[#6B0B0A]/60 backdrop-blur-sm sm:text-[11px]">
+        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-[#000000]/92 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white ring-1 ring-[#6B0B0A]/65 sm:text-[11px]">
           <Star className="h-2.5 w-2.5 fill-[#C81D1A] text-[#C81D1A] sm:h-3 sm:w-3" />
           {movie.rating.toFixed(1)}
         </span>
@@ -106,4 +107,4 @@ export function MovieCard({ movie, onSelect, index = 0 }: MovieCardProps) {
       </div>
     </button>
   );
-}
+});

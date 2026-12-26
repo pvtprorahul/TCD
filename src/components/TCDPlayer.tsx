@@ -412,6 +412,9 @@ export function TCDPlayer({
     side: 'center',
   });
   const lockedOrientationRef = useRef(false);
+  const playingRef = useRef(false);
+  const lastTimeEmitRef = useRef(0);
+  const lastBufferedEmitRef = useRef(0);
 
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(true);
@@ -872,6 +875,14 @@ export function TCDPlayer({
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
+      // Release active network buffering immediately when switching or leaving the player
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch {
+        // Ignore cleanup errors on detached media elements
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedSrc, isHlsStream, reloadNonce]);
@@ -1230,12 +1241,14 @@ export function TCDPlayer({
         controlsList="nodownload"
         onContextMenu={(e) => e.preventDefault()}
         onPlay={() => {
+          playingRef.current = true;
           setPlaying(true);
           setBuffering(false);
           clearStallTimers();
           revealControls(true);
         }}
         onPause={() => {
+          playingRef.current = false;
           setPlaying(false);
           clearStallTimers();
           setControlsVisible(true);
@@ -1246,12 +1259,13 @@ export function TCDPlayer({
           beginStallWatch();
         }}
         onStalled={() => {
-          if (playing) {
+          if (playingRef.current) {
             setBuffering(true);
             beginStallWatch();
           }
         }}
         onPlaying={() => {
+          playingRef.current = true;
           setBuffering(false);
           setPlaying(true);
           clearStallTimers();
@@ -1271,25 +1285,40 @@ export function TCDPlayer({
           if (Number.isFinite(v.duration)) setDuration(v.duration);
           v.playbackRate = playbackRate;
           if (v.buffered.length > 0) {
-            setBufferedEnd(computeBufferedRangeEnd(v.buffered, v.currentTime));
+            const end = computeBufferedRangeEnd(v.buffered, v.currentTime);
+            lastBufferedEmitRef.current = end;
+            setBufferedEnd(end);
           }
           syncMediaTracks();
           setBuffering(false);
         }}
         onTimeUpdate={(e) => {
+          if (scrubbing) return;
+          const now = performance.now();
+          if (now - lastTimeEmitRef.current < 240) return;
+          lastTimeEmitRef.current = now;
           const v = e.currentTarget;
           setCurrentTime(v.currentTime);
           if (v.buffered.length > 0) {
-            setBufferedEnd(computeBufferedRangeEnd(v.buffered, v.currentTime));
+            const end = computeBufferedRangeEnd(v.buffered, v.currentTime);
+            if (Math.abs(end - lastBufferedEmitRef.current) >= 0.5) {
+              lastBufferedEmitRef.current = end;
+              setBufferedEnd(end);
+            }
           }
         }}
         onProgress={(e) => {
           const v = e.currentTarget;
           if (v.buffered.length > 0) {
-            setBufferedEnd(computeBufferedRangeEnd(v.buffered, v.currentTime));
+            const end = computeBufferedRangeEnd(v.buffered, v.currentTime);
+            if (Math.abs(end - lastBufferedEmitRef.current) >= 0.5) {
+              lastBufferedEmitRef.current = end;
+              setBufferedEnd(end);
+            }
           }
         }}
         onEnded={() => {
+          playingRef.current = false;
           setPlaying(false);
           clearStallTimers();
           setControlsVisible(true);
@@ -1328,7 +1357,7 @@ export function TCDPlayer({
       {skipFlash?.side === 'back' && (
         <div
           key={`skip_back_${skipFlash.pulse}`}
-          className="tcd-fade-in pointer-events-none absolute inset-y-0 left-0 flex w-[36%] items-center justify-center rounded-r-full bg-white/10 backdrop-blur-[1px]"
+          className="tcd-fade-in pointer-events-none absolute inset-y-0 left-0 flex w-[36%] items-center justify-center rounded-r-full bg-white/12"
         >
           <div className="flex flex-col items-center gap-1 text-white drop-shadow">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/75 ring-1 ring-[#C81D1A]/70">
@@ -1343,7 +1372,7 @@ export function TCDPlayer({
       {skipFlash?.side === 'forward' && (
         <div
           key={`skip_fwd_${skipFlash.pulse}`}
-          className="tcd-fade-in pointer-events-none absolute inset-y-0 right-0 flex w-[36%] items-center justify-center rounded-l-full bg-white/10 backdrop-blur-[1px]"
+          className="tcd-fade-in pointer-events-none absolute inset-y-0 right-0 flex w-[36%] items-center justify-center rounded-l-full bg-white/12"
         >
           <div className="flex flex-col items-center gap-1 text-white drop-shadow">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/75 ring-1 ring-[#C81D1A]/70">
@@ -1369,7 +1398,7 @@ export function TCDPlayer({
           }`}
         >
           <p
-            className={`max-w-[88%] whitespace-pre-line rounded-lg bg-[#000000]/82 px-3 py-1 text-center font-sans leading-snug font-medium text-white shadow-lg backdrop-blur-[2px] ${
+            className={`max-w-[88%] whitespace-pre-line rounded-lg bg-[#000000]/88 px-3 py-1 text-center font-sans leading-snug font-medium text-white shadow-lg ${
               isFullscreen
                 ? 'text-sm sm:text-base md:text-lg'
                 : 'text-[11px] sm:text-sm md:text-[15px]'
@@ -1383,11 +1412,11 @@ export function TCDPlayer({
       {/* Smart Buffering Spinner & Stall Status */}
       {buffering && !errorText && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/80 ring-1 ring-white/10 backdrop-blur-sm sm:h-14 sm:w-14">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#000000]/88 ring-1 ring-white/15 sm:h-14 sm:w-14">
             <Loader2 className="h-6 w-6 animate-spin text-[#C81D1A] sm:h-7 sm:w-7" />
           </div>
           {stalledNotice && (
-            <p className="rounded-full bg-[#000000]/80 px-3 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm sm:text-xs">
+            <p className="rounded-full bg-[#000000]/88 px-3 py-1 text-[11px] font-medium text-white/95 sm:text-xs">
               {stalledNotice}
             </p>
           )}
@@ -1398,7 +1427,7 @@ export function TCDPlayer({
       {!errorText && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute right-3 bottom-3 z-10 flex items-center gap-1.5 rounded bg-[#000000]/45 px-2 py-0.5 backdrop-blur-[2px] transition-transform duration-300 ease-out sm:right-4 sm:bottom-4 ${
+          className={`pointer-events-none absolute right-3 bottom-3 z-10 flex items-center gap-1.5 rounded bg-[#000000]/60 px-2 py-0.5 transition-transform duration-300 ease-out sm:right-4 sm:bottom-4 ${
             showControls
               ? isFullscreen
                 ? '-translate-y-[76px] sm:-translate-y-[72px]'
@@ -1417,7 +1446,7 @@ export function TCDPlayer({
         <div
           role="alert"
           data-tcd-control="true"
-          className="tcd-slide-down absolute top-3 right-3 left-3 z-40 mx-auto max-w-lg rounded-xl border border-[#C81D1A]/45 bg-[#0a0404]/96 px-3.5 py-2.5 text-left shadow-2xl backdrop-blur-md sm:top-4"
+          className="tcd-slide-down absolute top-3 right-3 left-3 z-40 mx-auto max-w-lg rounded-xl border border-[#C81D1A]/45 bg-[#0a0404]/98 px-3.5 py-2.5 text-left shadow-2xl sm:top-4"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C81D1A]" />
@@ -1546,7 +1575,7 @@ export function TCDPlayer({
             data-tcd-control="true"
             onClick={() => skipBy(-SKIP_SECONDS)}
             aria-label="Back 10 seconds"
-            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#000000]/90 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/78 text-white transition-all duration-200 hover:scale-105 hover:bg-[#000000]/95 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1559,7 +1588,7 @@ export function TCDPlayer({
             data-spark="strong"
             onClick={togglePlay}
             aria-label={playing ? 'Pause' : 'Play'}
-            className={`tcd-play-pulse flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C81D1A] bg-[#000000]/80 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#C81D1A] hover:text-white sm:h-16 sm:w-16 ${
+            className={`tcd-play-pulse flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#C81D1A] bg-[#000000]/88 text-white transition-all duration-200 hover:scale-105 hover:bg-[#C81D1A] hover:text-white sm:h-16 sm:w-16 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1575,7 +1604,7 @@ export function TCDPlayer({
             data-tcd-control="true"
             onClick={() => skipBy(SKIP_SECONDS)}
             aria-label="Forward 10 seconds"
-            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/65 text-white backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-[#000000]/90 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#000000]/78 text-white transition-all duration-200 hover:scale-105 hover:bg-[#000000]/95 hover:text-[#C81D1A] sm:h-12 sm:w-12 ${
               showControls && !settingsOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -1741,7 +1770,7 @@ export function TCDPlayer({
                 <div
                   role="menu"
                   aria-label="Player settings menu"
-                  className="tcd-slide-down absolute right-0 bottom-12 z-30 w-68 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#2a1111] bg-[#0a0404]/98 text-xs text-white shadow-2xl backdrop-blur-md"
+                  className="tcd-slide-down absolute right-0 bottom-12 z-30 w-68 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#2a1111] bg-[#0a0404] text-xs text-white shadow-2xl"
                 >
                   {settingsView === 'root' && (
                     <div className="py-1.5">

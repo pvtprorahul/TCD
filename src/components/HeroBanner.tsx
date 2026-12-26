@@ -46,6 +46,13 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
+  const [ytLoaded, setYtLoaded] = useState(false);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : !document.hidden,
+  );
+
+  const heroSectionRef = useRef<HTMLElement | null>(null);
   const swipeStartXRef = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -56,16 +63,29 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
     return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   }, []);
 
-  // Keep activeIndex in bounds whenever featured list updates live
+  // Track viewport & tab visibility so offscreen hero stops burning CPU/GPU
   useEffect(() => {
-    if (total === 0) {
-      setActiveIndex(0);
-    } else if (activeIndex >= total) {
-      setActiveIndex(0);
+    const el = heroSectionRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          setHeroVisible(Boolean(entries[0]?.isIntersecting));
+        },
+        { threshold: 0.1 },
+      );
+      observer.observe(el);
     }
-  }, [total, activeIndex]);
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
-  const currentMovie = slides[activeIndex] ?? slides[0] ?? null;
+  const safeIndex = total > 0 ? activeIndex % total : 0;
+  const currentMovie = slides[safeIndex] ?? slides[0] ?? null;
 
   // Determine automatic hero trailer source (direct MP4/R2 trailer or YouTube trailer)
   const rawTrailerCandidate = useMemo(() => {
@@ -100,7 +120,8 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
 
   const hasAutoTrailer = Boolean(isDirectTrailer || youtubeTrailerUrl);
   const slideDurationMs = hasAutoTrailer && !videoFailed ? TRAILER_SLIDE_MS : BACKDROP_SLIDE_MS;
-  const paused = userPaused || hoverPaused;
+  const isOnScreen = heroVisible && tabVisible;
+  const paused = userPaused || hoverPaused || !isOnScreen;
 
   // Reset trailer playback readiness on every slide change, then arm auto-trailer cleanly
   useEffect(() => {
@@ -109,9 +130,10 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
       ytReadyTimerRef.current = null;
     }
     setVideoReady(false);
+    setYtLoaded(false);
     setVideoFailed(false);
     setTrailerArmed(false);
-    if (!hasAutoTrailer || prefersReduced) return;
+    if (!hasAutoTrailer || prefersReduced || !isOnScreen) return;
 
     const armTimer = window.setTimeout(() => {
       setTrailerArmed(true);
@@ -123,26 +145,26 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
         ytReadyTimerRef.current = null;
       }
     };
-  }, [currentMovie?.id, hasAutoTrailer, prefersReduced]);
+  }, [currentMovie?.id, hasAutoTrailer, prefersReduced, isOnScreen]);
 
   // Sync mute & play/pause for direct native <video> trailer
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
     vid.muted = muted;
-    if (userPaused) {
+    if (userPaused || !isOnScreen) {
       vid.pause();
     } else {
       void vid.play().catch(() => {
         // Autoplay may be blocked on strict browsers — backdrop remains smoothly visible
       });
     }
-  }, [muted, userPaused, trailerArmed, currentMovie?.id]);
+  }, [muted, userPaused, isOnScreen, trailerArmed, currentMovie?.id]);
 
-  // Sync mute/unmute & pause/play for YouTube iframe preview via postMessage API
+  // Sync mute/unmute & pause/play for YouTube iframe preview via postMessage API (gated on load)
   useEffect(() => {
     const frame = ytIframeRef.current;
-    if (!frame?.contentWindow || !trailerArmed || !youtubeTrailerUrl) return;
+    if (!frame?.contentWindow || !ytLoaded || !trailerArmed || !youtubeTrailerUrl) return;
     const send = (func: string) => {
       try {
         frame.contentWindow?.postMessage(
@@ -154,9 +176,9 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
       }
     };
     send(muted ? 'mute' : 'unMute');
-    if (userPaused) send('pauseVideo');
+    if (userPaused || !isOnScreen) send('pauseVideo');
     else send('playVideo');
-  }, [muted, userPaused, trailerArmed, youtubeTrailerUrl]);
+  }, [muted, userPaused, isOnScreen, ytLoaded, trailerArmed, youtubeTrailerUrl]);
 
   const goToSlide = useCallback((idx: number) => {
     setActiveIndex(idx);
@@ -202,10 +224,11 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
     swipeStartXRef.current = null;
   };
 
-  const isPreviewLive = trailerArmed && hasAutoTrailer && !videoFailed;
+  const isPreviewLive = trailerArmed && isOnScreen && hasAutoTrailer && !videoFailed;
 
   return (
     <section
+      ref={heroSectionRef}
       aria-label="Featured entertainment carousel"
       tabIndex={-1}
       onKeyDown={(e) => {
@@ -221,7 +244,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
       }}
       className="relative isolate flex min-h-[360px] w-full items-end overflow-hidden bg-[#000000] pt-20 pb-10 sm:min-h-[560px] sm:items-end sm:pt-24 sm:pb-16 lg:min-h-[82vh] lg:max-h-[820px]"
     >
-      {/* Cross-fading 16:9 Backdrop Layer with Ken Burns zoom */}
+      {/* Cross-fading 16:9 Backdrop Layer — only mounts active & adjacent slides */}
       <div className="absolute inset-0 -z-30">
         {total === 0 ? (
           <SmartPoster
@@ -234,7 +257,10 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
           />
         ) : (
           slides.map((slide, idx) => {
-            const isActive = idx === activeIndex;
+            const isActive = idx === safeIndex;
+            const isNext = total > 1 && idx === (safeIndex + 1) % total;
+            const isPrev = total > 1 && idx === (safeIndex - 1 + total) % total;
+            if (!isActive && !isNext && !isPrev) return null;
             return (
               <div
                 key={slide.id}
@@ -244,7 +270,6 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 }`}
               >
                 <SmartPoster
-                  key={isActive ? `${slide.id}_${slideTick}` : slide.id}
                   src={slide.backdropUrl || slide.posterUrl || HERO_DEFAULT_BACKDROP}
                   alt={`${slide.title} showcase backdrop`}
                   title={slide.title}
@@ -253,9 +278,9 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                   tmdbId={slide.tmdbId}
                   category={slide.category}
                   variant="backdrop"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  loading={isActive ? 'eager' : 'lazy'}
                   className={`h-full w-full object-cover object-center opacity-90 ${
-                    isActive && !videoReady ? 'tcd-ken-burns' : ''
+                    isActive && isOnScreen && !videoReady ? 'tcd-ken-burns' : ''
                   }`}
                 />
               </div>
@@ -296,6 +321,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 allow="autoplay; encrypted-media; picture-in-picture"
                 referrerPolicy="strict-origin-when-cross-origin"
                 onLoad={() => {
+                  setYtLoaded(true);
                   if (ytReadyTimerRef.current) window.clearTimeout(ytReadyTimerRef.current);
                   ytReadyTimerRef.current = window.setTimeout(() => {
                     setVideoReady(true);
@@ -324,7 +350,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
               goPrev();
             }}
             aria-label="Previous featured movie"
-            className="hidden sm:flex absolute top-1/2 left-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/70 bg-[#000000]/70 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
+            className="hidden sm:flex absolute top-1/2 left-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/75 bg-[#000000]/82 text-white transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -336,7 +362,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
               goNext();
             }}
             aria-label="Next featured movie"
-            className="hidden sm:flex absolute top-1/2 right-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/70 bg-[#000000]/70 text-white backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
+            className="hidden sm:flex absolute top-1/2 right-4 z-20 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#6B0B0A]/75 bg-[#000000]/82 text-white transition-all duration-200 hover:scale-105 hover:border-[#C81D1A] hover:text-[#C81D1A]"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -447,7 +473,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                       setMuted((m) => !m);
                     }}
                     aria-label={muted ? 'Unmute trailer preview' : 'Mute trailer preview'}
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/75 text-white backdrop-blur-md transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/85 text-white transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
                   >
                     {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                   </button>
@@ -459,7 +485,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                       setUserPaused((p) => !p);
                     }}
                     aria-label={userPaused ? 'Resume preview' : 'Pause preview'}
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/75 text-white backdrop-blur-md transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#6B0B0A] bg-[#000000]/85 text-white transition-colors hover:border-[#C81D1A] hover:text-[#C81D1A] sm:min-h-[50px] sm:min-w-[50px]"
                   >
                     {userPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
                   </button>
@@ -473,7 +499,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
         {total > 1 && (
           <div className="hidden lg:flex shrink-0 items-center gap-2.5">
             {slides.slice(0, 5).map((slide, idx) => {
-              const isActive = idx === activeIndex;
+              const isActive = idx === safeIndex;
               return (
                 <button
                   key={slide.id}
@@ -518,7 +544,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
             className="absolute right-0 bottom-3.5 left-0 z-20 flex items-center justify-center gap-1.5 lg:hidden"
           >
             {slides.map((slide, idx) => {
-              const isActive = idx === activeIndex;
+              const isActive = idx === safeIndex;
               return (
                 <button
                   key={slide.id}
@@ -547,7 +573,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
             className="absolute right-0 bottom-0 left-0 z-20 h-[2.5px] bg-[#6B0B0A]/45"
           >
             <div
-              key={`progress_${activeIndex}_${slideTick}_${slideDurationMs}`}
+              key={`progress_${safeIndex}_${slideTick}_${slideDurationMs}`}
               className="tcd-progress-bar h-full bg-[#C81D1A]"
               style={{
                 animationDuration: `${slideDurationMs}ms`,

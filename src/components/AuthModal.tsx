@@ -85,7 +85,7 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/88 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/92 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tcd-auth-modal-title"

@@ -1,5 +1,5 @@
 import { Film } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { fetchFallbackPoster } from '../lib/metadata';
 import type { MediaCategory } from '../lib/types';
 
@@ -20,7 +20,7 @@ interface SmartPosterProps {
  * Resilient movie artwork image with automatic one-shot IMDb/TMDb live fallback
  * when a stored URL is missing or fails to load.
  */
-export function SmartPoster({
+export const SmartPoster = memo(function SmartPoster({
   src,
   alt,
   title,
@@ -33,37 +33,55 @@ export function SmartPoster({
   className = '',
 }: SmartPosterProps) {
   const [resolvedSrc, setResolvedSrc] = useState<string>(src || '');
-  const [triedFallback, setTriedFallback] = useState(false);
   const [failed, setFailed] = useState(!src);
+  const triedRef = useRef(false);
+  const reqTokenRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reqTokenRef.current += 1;
+    };
+  }, []);
+
+  const tryLiveFallback = useCallback(
+    async (currentSrc: string) => {
+      if (triedRef.current) {
+        if (mountedRef.current) setFailed(true);
+        return;
+      }
+      triedRef.current = true;
+      const token = ++reqTokenRef.current;
+      try {
+        const hit = await fetchFallbackPoster({ title, year, imdbId, tmdbId, category });
+        if (!mountedRef.current || reqTokenRef.current !== token) return;
+        const nextUrl = variant === 'backdrop' ? hit.backdropUrl || hit.posterUrl : hit.posterUrl;
+        if (nextUrl && nextUrl !== currentSrc) {
+          setResolvedSrc(nextUrl);
+          setFailed(false);
+        } else {
+          setFailed(true);
+        }
+      } catch {
+        if (mountedRef.current && reqTokenRef.current === token) {
+          setFailed(true);
+        }
+      }
+    },
+    [title, year, imdbId, tmdbId, category, variant],
+  );
+
+  useEffect(() => {
+    reqTokenRef.current += 1;
+    triedRef.current = false;
     setResolvedSrc(src || '');
-    setTriedFallback(false);
     setFailed(!src);
-  }, [src, title]);
-
-  const tryLiveFallback = async () => {
-    if (triedFallback) {
-      setFailed(true);
-      return;
+    if (!src) {
+      void tryLiveFallback('');
     }
-    setTriedFallback(true);
-    const hit = await fetchFallbackPoster({ title, year, imdbId, tmdbId, category });
-    const nextUrl = variant === 'backdrop' ? hit.backdropUrl || hit.posterUrl : hit.posterUrl;
-    if (nextUrl && nextUrl !== resolvedSrc) {
-      setResolvedSrc(nextUrl);
-      setFailed(false);
-    } else {
-      setFailed(true);
-    }
-  };
-
-  useEffect(() => {
-    if (!src && !triedFallback) {
-      void tryLiveFallback();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, title]);
+  }, [src, title, tryLiveFallback]);
 
   if (failed || !resolvedSrc) {
     return (
@@ -84,9 +102,9 @@ export function SmartPoster({
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
-        void tryLiveFallback();
+        void tryLiveFallback(resolvedSrc);
       }}
       className={className}
     />
   );
-}
+});

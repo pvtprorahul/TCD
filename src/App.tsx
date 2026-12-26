@@ -1,20 +1,35 @@
 import { collection, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Crown, Loader2, RefreshCw, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdminConsole } from './components/AdminConsole';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
 import { HumanVerifyGate } from './components/HumanVerifyGate';
 import { MovieCard } from './components/MovieCard';
-import { MovieDetailView } from './components/MovieDetailView';
 import { Navbar } from './components/Navbar';
-import { PremiumPlansView } from './components/PremiumPlansView';
 import { SparkBurstOverlay } from './components/SparkBurstOverlay';
 import { SubscriptionWelcomeModal } from './components/SubscriptionWelcomeModal';
 import { ToastStack } from './components/Toast';
 import { UpcomingRemindersRail } from './components/UpcomingRemindersRail';
+
+const AdminConsole = lazy(() =>
+  import('./components/AdminConsole').then((m) => ({ default: m.AdminConsole })),
+);
+const MovieDetailView = lazy(() =>
+  import('./components/MovieDetailView').then((m) => ({ default: m.MovieDetailView })),
+);
+const PremiumPlansView = lazy(() =>
+  import('./components/PremiumPlansView').then((m) => ({ default: m.PremiumPlansView })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center bg-[#000000]">
+      <Loader2 className="h-8 w-8 animate-spin text-[#C81D1A]" />
+    </div>
+  );
+}
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SubscriptionProvider, useSubscription } from './contexts/SubscriptionContext';
 import { toggleUserReminderSubscription } from './lib/analytics';
@@ -80,15 +95,36 @@ function TrendCallDoomApp() {
   const [pendingPlayMovieId, setPendingPlayMovieId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const trendingRailRef = useRef<HTMLDivElement>(null);
+  const toastTimersRef = useRef<Set<number>>(new Set());
+  const navScrollTimerRef = useRef<number | null>(null);
+  const activeNavRef = useRef<NavSection>(activeNav);
+  const refreshEntitlementsRef = useRef(refreshEntitlements);
+
+  activeNavRef.current = activeNav;
+  refreshEntitlementsRef.current = refreshEntitlements;
 
   const copy = UI_COPY[language];
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+      if (navScrollTimerRef.current) {
+        window.clearTimeout(navScrollTimerRef.current);
+        navScrollTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const notify = useCallback((tone: ToastMessage['tone'], text: string) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
-    window.setTimeout(() => {
+    const tid = window.setTimeout(() => {
+      toastTimersRef.current.delete(tid);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
+    toastTimersRef.current.add(tid);
   }, []);
 
   const navigate = useCallback((path: string) => {
@@ -107,11 +143,11 @@ function TrendCallDoomApp() {
       const next = readRoute();
       setRoute(next);
       if (next.mode === 'premium') setActiveNav('premium');
-      else if (next.mode === 'public' && activeNav === 'premium') setActiveNav('home');
+      else if (next.mode === 'public' && activeNavRef.current === 'premium') setActiveNav('home');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [activeNav]);
+  }, []);
 
   // Real-time live sync listener for published movies
   useEffect(() => {
@@ -237,7 +273,7 @@ function TrendCallDoomApp() {
         if (nextUnread) {
           shownNotifIdsRef.current.add(nextUnread.id);
           setActiveNotification(nextUnread);
-          void refreshEntitlements();
+          void refreshEntitlementsRef.current();
         }
       },
       () => {
@@ -245,7 +281,7 @@ function TrendCallDoomApp() {
       },
     );
     return unsubscribe;
-  }, [refreshEntitlements, user]);
+  }, [user]);
 
   const markNotificationRead = useCallback(async (notif: UserNotificationEntry) => {
     if (notif.isRead) return;
@@ -385,7 +421,9 @@ function TrendCallDoomApp() {
     if (route.movieId || route.mode === 'premium') {
       navigate('/');
     }
-    window.setTimeout(() => {
+    if (navScrollTimerRef.current) window.clearTimeout(navScrollTimerRef.current);
+    navScrollTimerRef.current = window.setTimeout(() => {
+      navScrollTimerRef.current = null;
       if (nav === 'home') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
@@ -394,22 +432,27 @@ function TrendCallDoomApp() {
     }, 30);
   };
 
-  const handleOpenMovie = (movie: MovieRecord) => {
-    setPendingPlayMovieId(null);
-    navigate(`/watch/${movie.id}`);
-  };
+  const handleOpenMovie = useCallback(
+    (movie: MovieRecord) => {
+      setPendingPlayMovieId(null);
+      navigate(`/watch/${movie.id}`);
+    },
+    [navigate],
+  );
 
   // Secret /admin route — never linked anywhere publicly
   if (route.mode === 'admin') {
     return (
       <>
-        <AdminConsole
-          onExit={() => navigate('/')}
-          onCatalogMutated={() => {
-            // Live Firestore onSnapshot keeps public catalog synced automatically
-          }}
-          onNotify={notify}
-        />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminConsole
+            onExit={() => navigate('/')}
+            onCatalogMutated={() => {
+              // Live Firestore onSnapshot keeps public catalog synced automatically
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
         <ToastStack
           toasts={toasts}
           onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
@@ -459,10 +502,10 @@ function TrendCallDoomApp() {
         {returnNotice && (
           <div className="fixed top-[68px] right-3 left-3 z-40 mx-auto max-w-2xl sm:top-[76px]">
             <div
-              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md sm:text-sm ${
+              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs shadow-xl sm:text-sm ${
                 returnNotice.status === 'paid'
-                  ? 'border-[#C81D1A]/75 bg-[#120404]/96 text-white'
-                  : 'border-[#6B0B0A]/70 bg-[#0a0404]/96 text-[#e4e4e7]'
+                  ? 'border-[#C81D1A]/75 bg-[#120404] text-white'
+                  : 'border-[#6B0B0A]/70 bg-[#0a0404] text-[#e4e4e7]'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
@@ -503,32 +546,36 @@ function TrendCallDoomApp() {
           </div>
         )}
         {route.mode === 'premium' ? (
-          <PremiumPlansView
-            language={language}
-            catalog={catalog}
-            onBack={() => {
-              setActiveNav('home');
-              navigate('/');
-            }}
-            onSelectMovie={handleOpenMovie}
-            onRequireAuth={() => setAuthModalOpen(true)}
-            onNotify={notify}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <PremiumPlansView
+              language={language}
+              catalog={catalog}
+              onBack={() => {
+                setActiveNav('home');
+                navigate('/');
+              }}
+              onSelectMovie={handleOpenMovie}
+              onRequireAuth={() => setAuthModalOpen(true)}
+              onNotify={notify}
+            />
+          </Suspense>
         ) : selectedMovie ? (
-          <MovieDetailView
-            movie={selectedMovie}
-            relatedMovies={relatedMovies}
-            language={language}
-            autoPlayAfterAuth={pendingPlayMovieId === selectedMovie.id}
-            onBack={() => navigate('/')}
-            onSelectMovie={handleOpenMovie}
-            onRequireAuth={() => {
-              setPendingPlayMovieId(selectedMovie.id);
-              setAuthModalOpen(true);
-            }}
-            onOpenPremium={() => handleSelectNav('premium')}
-            onNotify={notify}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <MovieDetailView
+              movie={selectedMovie}
+              relatedMovies={relatedMovies}
+              language={language}
+              autoPlayAfterAuth={pendingPlayMovieId === selectedMovie.id}
+              onBack={() => navigate('/')}
+              onSelectMovie={handleOpenMovie}
+              onRequireAuth={() => {
+                setPendingPlayMovieId(selectedMovie.id);
+                setAuthModalOpen(true);
+              }}
+              onOpenPremium={() => handleSelectNav('premium')}
+              onNotify={notify}
+            />
+          </Suspense>
         ) : (
           <>
             {!searchQuery.trim() && activeNav === 'home' && (
@@ -681,10 +728,7 @@ function TrendCallDoomApp() {
                   </button>
                 </div>
               ) : (
-                <div
-                  key={`${activeNav}_${streamingFilter}_${searchQuery.trim()}`}
-                  className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-6 md:grid-cols-3 lg:grid-cols-4"
-                >
+                <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                   {filteredCatalog.map((movie, idx) => (
                     <MovieCard key={movie.id} movie={movie} onSelect={handleOpenMovie} index={idx} />
                   ))}

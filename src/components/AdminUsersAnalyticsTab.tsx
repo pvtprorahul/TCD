@@ -56,6 +56,7 @@ interface AdminUsersAnalyticsTabProps {
   onGrantPlan: (uid: string, email: string, planId: string, customMessage?: string) => Promise<void>;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   directoryRaw: UserDirectoryEntry[];
+  coAdminUids?: Set<string>;
 }
 
 const MESSAGE_PRESETS = [
@@ -101,6 +102,7 @@ export function AdminUsersAnalyticsTab({
   onGrantPlan,
   onNotify,
   directoryRaw,
+  coAdminUids,
 }: AdminUsersAnalyticsTabProps) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'active' | 'suspended' | 'verified' | 'admin'>('all');
@@ -224,7 +226,9 @@ export function AdminUsersAnalyticsTab({
     return mergedUsers
       .map((u) => {
         const d = dirByUid.get(u.uid);
-        const isAdminRole = u.email.toLowerCase() === DESIGNATED_ADMIN_EMAIL.toLowerCase();
+        const isOwnerRole = u.email.toLowerCase() === DESIGNATED_ADMIN_EMAIL.toLowerCase();
+        const isCoAdminRole = Boolean(coAdminUids?.has(u.uid));
+        const isAdminRole = isOwnerRole || isCoAdminRole;
         return {
           ...u,
           humanVerified: d?.humanVerified ?? false,
@@ -237,6 +241,7 @@ export function AdminUsersAnalyticsTab({
           createdAt: d?.createdAt,
           lastLoginAt: d?.lastLoginAt,
           role: isAdminRole ? ('admin' as const) : ('viewer' as const),
+          roleLabel: isOwnerRole ? 'owner' : isCoAdminRole ? 'co-admin' : 'viewer',
         };
       })
       .filter((u) => {
@@ -252,7 +257,7 @@ export function AdminUsersAnalyticsTab({
           u.deviceSummary.toLowerCase().includes(q)
         );
       });
-  }, [dirByUid, filterMode, mergedUsers, remCountByUid, search, watchCountByUid]);
+  }, [coAdminUids, dirByUid, filterMode, mergedUsers, remCountByUid, search, watchCountByUid]);
 
   const humanVerifiedCount = useMemo(
     () => directoryRaw.filter((d) => d.humanVerified).length,
@@ -466,7 +471,7 @@ export function AdminUsersAnalyticsTab({
                                 : 'bg-white/10 text-[#d4d4d8]'
                             }`}
                           >
-                            {viewer.role}
+                            {viewer.roleLabel}
                           </span>
                         </div>
                         <p className="text-[11px] text-[#a1a1aa]">{viewer.email}</p>
@@ -629,7 +634,7 @@ export function AdminUsersAnalyticsTab({
           role="dialog"
           aria-modal="true"
           aria-label="Grant subscription and send welcome message"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/88 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/92 p-4"
         >
           <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#C81D1A]/75 bg-[#050202] p-5 shadow-[0_24px_80px_-15px_rgba(200,29,26,0.5)] sm:p-6">
             <button

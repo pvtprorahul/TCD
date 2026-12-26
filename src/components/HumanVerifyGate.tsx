@@ -119,6 +119,10 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (doneRef.current) return;
+    const track = trackRef.current;
+    if (track) {
+      maxTravelRef.current = Math.max(120, track.getBoundingClientRect().width - 56);
+    }
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'End') {
       e.preventDefault();
       completeVerification();
@@ -139,11 +143,11 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
       role="dialog"
       aria-modal="true"
       aria-label={isHi ? 'मानव सत्यापन' : 'Human Verification'}
-      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#000000]/82 p-4 backdrop-blur-2xl transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#000000]/94 p-4 transition-opacity duration-300 ${
         leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#6B0B0A]/75 bg-[#000000]/96 p-6 text-center shadow-[0_24px_80px_-20px_rgba(200,29,26,0.45)] sm:p-7">
+      <div className="w-full max-w-sm rounded-2xl border border-[#6B0B0A]/75 bg-[#050202] p-6 text-center shadow-[0_24px_80px_-20px_rgba(200,29,26,0.45)] sm:p-7">
         <img
           src="/tcd-crimson-logo.png"
           alt="TCD"
@@ -181,12 +185,12 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
           ref={trackRef}
           className="relative mt-6 h-14 w-full select-none overflow-hidden rounded-full border border-[#6B0B0A] bg-[#0a0404] p-1"
         >
-          {/* Filled crimson/maroon progress track */}
+          {/* Filled crimson/maroon progress track (GPU scaleX, zero layout thrash) */}
           <div
-            className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#6B0B0A]/80 to-[#C81D1A]/45 ${
-              dragging ? '' : 'transition-all duration-200'
+            className={`absolute inset-0 origin-left rounded-full bg-gradient-to-r from-[#6B0B0A]/80 to-[#C81D1A]/50 ${
+              dragging ? '' : 'transition-transform duration-200'
             }`}
-            style={{ width: verified ? '100%' : `calc(${pct}% + 52px)` }}
+            style={{ transform: `scaleX(${verified ? 1 : Math.min(1, progress * 0.85 + 0.16)})` }}
           />
 
           {/* Track Hint Label */}
@@ -205,7 +209,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
             </div>
           )}
 
-          {/* Draggable Thumb */}
+          {/* Draggable Thumb (GPU translate3d, zero layout thrash) */}
           <button
             type="button"
             role="slider"
@@ -221,12 +225,10 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
             onPointerCancel={handlePointerUp}
             onKeyDown={handleKeyDown}
             style={{
-              left: verified
-                ? 'calc(100% - 52px)'
-                : `calc(${progress} * (100% - 56px) + 4px)`,
+              transform: `translate3d(${(verified ? 1 : progress) * maxTravelRef.current}px, 0, 0)`,
             }}
-            className={`absolute top-1 flex h-12 w-12 touch-none items-center justify-center rounded-full bg-[#C81D1A] text-white shadow-[0_0_20px_rgba(200,29,26,0.55)] focus:outline-none focus:ring-2 focus:ring-white/70 ${
-              dragging ? 'scale-105 cursor-grabbing bg-[#E02420]' : 'cursor-grab transition-all duration-200 hover:bg-[#E02420]'
+            className={`absolute top-1 left-1 flex h-12 w-12 touch-none items-center justify-center rounded-full bg-[#C81D1A] text-white shadow-[0_0_20px_rgba(200,29,26,0.55)] focus:outline-none focus:ring-2 focus:ring-white/70 ${
+              dragging ? 'cursor-grabbing bg-[#E02420]' : 'cursor-grab transition-transform duration-200 hover:bg-[#E02420]'
             }`}
           >
             {verified ? (
