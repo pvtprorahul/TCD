@@ -56,7 +56,6 @@ interface AdminUsersAnalyticsTabProps {
   onGrantPlan: (uid: string, email: string, planId: string, customMessage?: string) => Promise<void>;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   directoryRaw: UserDirectoryEntry[];
-  coAdminUids?: Set<string>;
 }
 
 const MESSAGE_PRESETS = [
@@ -102,7 +101,6 @@ export function AdminUsersAnalyticsTab({
   onGrantPlan,
   onNotify,
   directoryRaw,
-  coAdminUids,
 }: AdminUsersAnalyticsTabProps) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'active' | 'suspended' | 'verified' | 'admin'>('all');
@@ -226,9 +224,7 @@ export function AdminUsersAnalyticsTab({
     return mergedUsers
       .map((u) => {
         const d = dirByUid.get(u.uid);
-        const isOwnerRole = u.email.toLowerCase() === DESIGNATED_ADMIN_EMAIL.toLowerCase();
-        const isCoAdminRole = Boolean(coAdminUids?.has(u.uid));
-        const isAdminRole = isOwnerRole || isCoAdminRole;
+        const isAdminRole = u.email.toLowerCase() === DESIGNATED_ADMIN_EMAIL.toLowerCase();
         return {
           ...u,
           humanVerified: d?.humanVerified ?? false,
@@ -241,7 +237,6 @@ export function AdminUsersAnalyticsTab({
           createdAt: d?.createdAt,
           lastLoginAt: d?.lastLoginAt,
           role: isAdminRole ? ('admin' as const) : ('viewer' as const),
-          roleLabel: isOwnerRole ? 'owner' : isCoAdminRole ? 'co-admin' : 'viewer',
         };
       })
       .filter((u) => {
@@ -257,7 +252,7 @@ export function AdminUsersAnalyticsTab({
           u.deviceSummary.toLowerCase().includes(q)
         );
       });
-  }, [coAdminUids, dirByUid, filterMode, mergedUsers, remCountByUid, search, watchCountByUid]);
+  }, [dirByUid, filterMode, mergedUsers, remCountByUid, search, watchCountByUid]);
 
   const humanVerifiedCount = useMemo(
     () => directoryRaw.filter((d) => d.humanVerified).length,
@@ -471,7 +466,7 @@ export function AdminUsersAnalyticsTab({
                                 : 'bg-white/10 text-[#d4d4d8]'
                             }`}
                           >
-                            {viewer.roleLabel}
+                            {viewer.role}
                           </span>
                         </div>
                         <p className="text-[11px] text-[#a1a1aa]">{viewer.email}</p>

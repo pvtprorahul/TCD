@@ -150,7 +150,7 @@ export function HumanVerifyGate({ language }: HumanVerifyGateProps) {
       <div className="w-full max-w-sm rounded-2xl border border-[#6B0B0A]/75 bg-[#050202] p-6 text-center shadow-[0_24px_80px_-20px_rgba(200,29,26,0.45)] sm:p-7">
         <img
           src="/tcd-crimson-logo.png"
-          alt="TCD"
+          alt="TRENDCALLDOOM (TCD) logo"
           width={760}
           height={372}
           decoding="async"

@@ -30,7 +30,7 @@ export const MovieCard = memo(function MovieCard({ movie, onSelect, index = 0 }:
       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#0a0a0b] ring-1 ring-white/[0.08] transition-[box-shadow,border-color] duration-200 group-hover:ring-[#C81D1A] group-hover:shadow-[0_14px_34px_-10px_rgba(200,29,26,0.42)]">
         <SmartPoster
           src={movie.posterUrl}
-          alt={movie.title}
+          alt={`${movie.title} (${movie.releaseYear}) ${movie.quality} poster`}
           title={movie.title}
           year={movie.releaseYear}
           imdbId={movie.imdbId}

@@ -58,7 +58,7 @@ export function SubscriptionWelcomeModal({
 
         <img
           src="/tcd-crimson-logo.png"
-          alt="TCD"
+          alt="TRENDCALLDOOM (TCD) logo"
           width={760}
           height={372}
           decoding="async"

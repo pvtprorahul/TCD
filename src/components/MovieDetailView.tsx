@@ -288,7 +288,7 @@ export function MovieDetailView({
             <div className="relative h-full w-full">
               <SmartPoster
                 src={previewImage}
-                alt={movie.title}
+                alt={`${movie.title} (${movie.releaseYear}) backdrop`}
                 title={movie.title}
                 year={movie.releaseYear}
                 imdbId={movie.imdbId}

@@ -127,7 +127,7 @@ export function Navbar({
         >
           <img
             src="/tcd-crimson-logo.png"
-            alt="TCD"
+            alt="TRENDCALLDOOM (TCD) logo"
             width={760}
             height={372}
             decoding="async"
@@ -288,7 +288,7 @@ export function Navbar({
                         <div key={rem.id} className="flex items-start gap-3 px-4 py-3 hover:bg-[#140606]/70">
                           <img
                             src={rem.posterUrl}
-                            alt={rem.title}
+                            alt={`${rem.title} upcoming movie poster`}
                             referrerPolicy="no-referrer"
                             className="h-14 w-10 shrink-0 rounded object-cover ring-1 ring-[#291212]"
                           />

@@ -44,20 +44,38 @@ import type {
   UpcomingReminder,
   UserNotificationEntry,
 } from './lib/types';
+import { applyDocumentSeo, getMovieSeo, getRouteSeo } from './lib/seo';
 
-function readRoute(): { mode: 'public' | 'premium' | 'admin'; movieId: string | null } {
+function readRoute(): {
+  mode: 'public' | 'premium' | 'admin';
+  movieId: string | null;
+  section?: NavSection;
+  filter?: StreamingFilter;
+} {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (path === '/admin') {
     return { mode: 'admin', movieId: null };
   }
   if (path === '/premium') {
-    return { mode: 'premium', movieId: null };
+    return { mode: 'premium', movieId: null, section: 'premium' };
+  }
+  if (path === '/movies') {
+    return { mode: 'public', movieId: null, section: 'movie' };
+  }
+  if (path === '/tv-shows') {
+    return { mode: 'public', movieId: null, section: 'tv_show' };
+  }
+  if (path === '/web-series') {
+    return { mode: 'public', movieId: null, section: 'web_series' };
+  }
+  if (path === '/anime') {
+    return { mode: 'public', movieId: null, section: 'home', filter: 'anime' };
   }
   const watchMatch = path.match(/^\/watch\/([a-zA-Z0-9_-]+)$/);
   if (watchMatch?.[1]) {
     return { mode: 'public', movieId: watchMatch[1] };
   }
-  return { mode: 'public', movieId: null };
+  return { mode: 'public', movieId: null, section: 'home' };
 }
 
 const LOCAL_PREVIEW_MOVIES: MovieRecord[] = STARTER_CATALOG_ITEMS.map((item, idx) => ({
@@ -79,10 +97,18 @@ function TrendCallDoomApp() {
   const [activeNotification, setActiveNotification] = useState<UserNotificationEntry | null>(null);
   const shownNotifIdsRef = useRef<Set<string>>(new Set());
   const [activeNav, setActiveNav] = useState<NavSection>(
-    () => (readRoute().mode === 'premium' ? 'premium' : 'home'),
+    () => readRoute().section ?? 'home',
   );
-  const [streamingFilter, setStreamingFilter] = useState<StreamingFilter>('movie');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [streamingFilter, setStreamingFilter] = useState<StreamingFilter>(
+    () => readRoute().filter ?? 'movie',
+  );
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('q') ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [language, setLanguage] = useState<UILanguage>(() => {
     try {
       const saved = window.localStorage.getItem('tcd_lang');
@@ -133,8 +159,11 @@ function TrendCallDoomApp() {
     }
     const next = readRoute();
     setRoute(next);
-    if (next.mode === 'premium') {
-      setActiveNav('premium');
+    if (next.section) {
+      setActiveNav(next.section);
+    }
+    if (next.filter) {
+      setStreamingFilter(next.filter);
     }
   }, []);
 
@@ -142,8 +171,14 @@ function TrendCallDoomApp() {
     const onPopState = () => {
       const next = readRoute();
       setRoute(next);
-      if (next.mode === 'premium') setActiveNav('premium');
-      else if (next.mode === 'public' && activeNavRef.current === 'premium') setActiveNav('home');
+      if (next.section) {
+        setActiveNav(next.section);
+      } else if (next.mode === 'public' && activeNavRef.current === 'premium') {
+        setActiveNav('home');
+      }
+      if (next.filter) {
+        setStreamingFilter(next.filter);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -345,6 +380,14 @@ function TrendCallDoomApp() {
     if (!route.movieId) return null;
     return catalog.find((m) => m.id === route.movieId) ?? null;
   }, [catalog, route.movieId]);
+
+  useEffect(() => {
+    if (selectedMovie) {
+      applyDocumentSeo(getMovieSeo(selectedMovie));
+      return;
+    }
+    applyDocumentSeo(getRouteSeo(route.mode, activeNav, streamingFilter, searchQuery));
+  }, [activeNav, route.mode, searchQuery, selectedMovie, streamingFilter]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

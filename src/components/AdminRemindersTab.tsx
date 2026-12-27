@@ -440,7 +440,7 @@ export function AdminRemindersTab({ adminUser, adminUid, onNotify }: AdminRemind
               >
                 <img
                   src={rem.posterUrl}
-                  alt={rem.title}
+                  alt={`${rem.title} upcoming movie poster`}
                   referrerPolicy="no-referrer"
                   className="h-28 w-20 shrink-0 rounded-lg bg-[#000000] object-cover ring-1 ring-[#2a1111]"
                 />

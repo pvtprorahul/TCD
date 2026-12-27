@@ -23,7 +23,6 @@ interface AuthContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
-  isOwner: boolean;
   adminChecked: boolean;
   signInWithGoogle: () => Promise<User>;
   signInWithEmail: (email: string, password: string) => Promise<User>;
@@ -38,14 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
   const profileEnsuredUidRef = useRef<string | null>(null);
 
   const checkAdminRole = useCallback(async (currentUser: User | null): Promise<boolean> => {
     if (!currentUser) {
       setIsAdmin(false);
-      setIsOwner(false);
       setAdminChecked(true);
       return false;
     }
@@ -53,7 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Admin access strictly requires a verified email to prevent spoofing
     if (!currentUser.emailVerified) {
       setIsAdmin(false);
-      setIsOwner(false);
       setAdminChecked(true);
       return false;
     }
@@ -63,12 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (emailMatches) {
       setIsAdmin(true);
-      setIsOwner(true);
       setAdminChecked(true);
       return true;
     }
 
-    setIsOwner(false);
     try {
       const snap = await getDoc(doc(db, 'admins', currentUser.uid));
       const allowed = snap.exists();
@@ -203,7 +197,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
     profileEnsuredUidRef.current = null;
     setIsAdmin(false);
-    setIsOwner(false);
   }, []);
 
   const syncPreferredLanguage = useCallback(async (lang: UILanguage) => {
@@ -239,7 +232,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       isAdmin,
-      isOwner,
       adminChecked,
       signInWithGoogle,
       signInWithEmail,
@@ -251,7 +243,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       isAdmin,
-      isOwner,
       adminChecked,
       signInWithGoogle,
       signInWithEmail,

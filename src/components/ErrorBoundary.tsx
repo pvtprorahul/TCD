@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#000000] px-6 text-center text-white">
           <img
             src="/tcd-crimson-logo.png"
-            alt="TCD"
+            alt="TRENDCALLDOOM (TCD) logo"
             width={760}
             height={372}
             decoding="async"

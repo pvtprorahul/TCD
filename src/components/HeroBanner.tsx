@@ -518,7 +518,7 @@ export function HeroBanner({ featuredMovies, language, onPlayNow }: HeroBannerPr
                 >
                   <SmartPoster
                     src={slide.backdropUrl || slide.posterUrl || HERO_DEFAULT_BACKDROP}
-                    alt={slide.title}
+                    alt={`${slide.title} (${slide.releaseYear}) poster`}
                     title={slide.title}
                     variant="backdrop"
                     loading="lazy"

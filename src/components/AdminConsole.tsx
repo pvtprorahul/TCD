@@ -18,7 +18,6 @@ import {
   Plus,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Star,
   Trash2,
   Users,
@@ -74,10 +73,8 @@ import type {
   MovieRecord,
   UserDirectoryEntry,
 } from '../lib/types';
-import type { CoAdminEntry } from '../lib/payments';
 import { slugifyId, validateMovieForm } from '../lib/validation';
 import { AdminRemindersTab } from './AdminRemindersTab';
-import { AdminTeamTab } from './AdminTeamTab';
 import { AdminUsersAnalyticsTab } from './AdminUsersAnalyticsTab';
 
 interface AdminConsoleProps {
@@ -86,7 +83,7 @@ interface AdminConsoleProps {
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
 }
 
-type AdminTab = 'movies' | 'reminders' | 'users' | 'subscriptions' | 'admins';
+type AdminTab = 'movies' | 'reminders' | 'users' | 'subscriptions';
 
 const EMPTY_FORM: MovieFormInput = {
   title: '',
@@ -119,10 +116,9 @@ const EMPTY_FORM: MovieFormInput = {
 };
 
 export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsoleProps) {
-  const { user, authReady, isAdmin, isOwner, adminChecked, signInWithGoogle, signInWithEmail, logOut } = useAuth();
+  const { user, authReady, isAdmin, adminChecked, signInWithGoogle, signInWithEmail, logOut } = useAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('movies');
-  const [firestoreAdmins, setFirestoreAdmins] = useState<CoAdminEntry[]>([]);
 
   // Admin Login state
   const [loginEmail, setLoginEmail] = useState('');
@@ -227,44 +223,6 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
     );
     return unsubscribe;
   }, [authReady, adminChecked, isAdmin]);
-
-  // Live co-admin registry synced exclusively for the primary owner
-  useEffect(() => {
-    if (!authReady || !adminChecked || !isOwner) {
-      setFirestoreAdmins([]);
-      return;
-    }
-    const q = query(collection(db, 'admins'), limit(50));
-    const unsubscribe = onSnapshot(
-      q,
-      (snap) => {
-        const list: CoAdminEntry[] = snap.docs.map((d) => {
-          const data = d.data() as { uid?: string; email?: string; createdAt?: unknown };
-          return {
-            uid: data.uid || d.id,
-            email: data.email || '',
-            createdAt: data.createdAt,
-          };
-        });
-        setFirestoreAdmins(list);
-      },
-      () => {
-        setFirestoreAdmins([]);
-      },
-    );
-    return unsubscribe;
-  }, [authReady, adminChecked, isOwner]);
-
-  const coAdminUids = useMemo(
-    () => new Set(firestoreAdmins.map((a) => a.uid)),
-    [firestoreAdmins],
-  );
-
-  useEffect(() => {
-    if (activeTab === 'admins' && !isOwner) {
-      setActiveTab('movies');
-    }
-  }, [activeTab, isOwner]);
 
   const loadOverview = useCallback(async () => {
     if (!user || !isAdmin) return;
@@ -844,7 +802,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
           <div className="flex items-center justify-between">
             <img
               src="/tcd-crimson-logo.png"
-              alt="TCD"
+              alt="TRENDCALLDOOM (TCD) logo"
               width={760}
               height={372}
               decoding="async"
@@ -963,7 +921,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
           <div className="flex items-center gap-3">
             <img
               src="/tcd-crimson-logo.png"
-              alt="TCD"
+              alt="TRENDCALLDOOM (TCD) logo"
               width={760}
               height={372}
               decoding="async"
@@ -1002,7 +960,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               Database & Studio Console
             </h1>
             <p className="mt-1 truncate text-xs text-[#9ca3af] sm:text-sm">
-              {user.email} · {isOwner ? 'Primary Owner' : 'Co-Admin'} · Live real-time sync active.
+              {user.email} · Live real-time sync active across all devices.
             </p>
           </div>
           {activeTab === 'movies' && (
@@ -1046,21 +1004,11 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
               { id: 'reminders', label: 'Reminders', icon: Bell, count: null },
               { id: 'users', label: 'Users & Analytics', icon: Users, count: mergedUsers.length },
               {
-                id: 'subscriptions' as const,
+                id: 'subscriptions',
                 label: 'Subscriptions',
                 icon: CreditCard,
                 count: overview?.activeSubscribers ?? 0,
               },
-              ...(isOwner
-                ? [
-                    {
-                      id: 'admins' as const,
-                      label: 'Admins',
-                      icon: ShieldCheck,
-                      count: firestoreAdmins.length + 1,
-                    },
-                  ]
-                : []),
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1148,7 +1096,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                         <div className="relative aspect-video w-full overflow-hidden bg-[#140808]">
                           <img
                             src={slide.backdropUrl || slide.posterUrl}
-                            alt={slide.title}
+                            alt={`${slide.title} hero banner`}
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
                           />
@@ -1231,7 +1179,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                           <div className="flex gap-3">
                             <img
                               src={movie.posterUrl}
-                              alt={movie.title}
+                              alt={`${movie.title} poster`}
                               referrerPolicy="no-referrer"
                               className="h-20 w-14 shrink-0 rounded-lg bg-[#000000] object-cover"
                             />
@@ -1337,7 +1285,7 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
                               <div className="flex items-center gap-3">
                                 <img
                                   src={movie.posterUrl}
-                                  alt={movie.title}
+                                  alt={`${movie.title} poster`}
                                   referrerPolicy="no-referrer"
                                   className="h-14 w-10 shrink-0 rounded object-cover bg-[#000000]"
                                 />
@@ -1445,17 +1393,6 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
             onGrantPlan={handleGrantPlan}
             onNotify={onNotify}
             directoryRaw={directoryUsers}
-            coAdminUids={coAdminUids}
-          />
-        )}
-
-        {/* TAB 5: MANAGE CO-ADMINS (Primary Owner Only) */}
-        {activeTab === 'admins' && isOwner && (
-          <AdminTeamTab
-            ownerUser={user}
-            firestoreAdmins={firestoreAdmins}
-            mergedUsers={mergedUsers}
-            onNotify={onNotify}
           />
         )}
 

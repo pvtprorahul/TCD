@@ -113,18 +113,9 @@ interface UserEntitlement {
   updatedAt: string;
 }
 
-interface CoAdminRecord {
-  uid: string;
-  email: string;
-  displayName?: string;
-  addedBy: string;
-  createdAt: string;
-}
-
 interface PaymentStore {
   orders: Record<string, StoredOrder>;
   entitlements: Record<string, UserEntitlement>;
-  coAdmins: Record<string, CoAdminRecord>;
 }
 
 interface MediaEntry {
@@ -199,7 +190,6 @@ function readStore(): PaymentStore {
   return {
     orders: parsed.orders ?? {},
     entitlements: parsed.entitlements ?? {},
-    coAdmins: parsed.coAdmins ?? {},
   };
 }
 
@@ -498,36 +488,11 @@ async function requireFirebaseUser(req: Request, res: Response): Promise<Verifie
   return user;
 }
 
-const ADMIN_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function isServerOwner(user: VerifiedUser): boolean {
-  return user.emailVerified && user.email === DESIGNATED_ADMIN_EMAIL;
-}
-
-function isServerAdmin(user: VerifiedUser): boolean {
-  if (!user.emailVerified) return false;
-  if (isServerOwner(user)) return true;
-  const store = readStore();
-  const entry = store.coAdmins[user.uid];
-  if (!entry) return false;
-  return entry.uid === user.uid && entry.email.toLowerCase() === user.email;
-}
-
-async function requireOwnerUser(req: Request, res: Response): Promise<VerifiedUser | null> {
-  const user = await requireFirebaseUser(req, res);
-  if (!user) return null;
-  if (!isServerOwner(user)) {
-    res.status(403).json({ error: 'Only the primary site owner can manage admins.' });
-    return null;
-  }
-  return user;
-}
-
 async function requireAdminUser(req: Request, res: Response): Promise<VerifiedUser | null> {
   const user = await requireFirebaseUser(req, res);
   if (!user) return null;
-  if (!isServerAdmin(user)) {
-    res.status(403).json({ error: 'Admin access restricted to authorized administrators.' });
+  if (!user.emailVerified || user.email !== DESIGNATED_ADMIN_EMAIL) {
+    res.status(403).json({ error: 'Admin access restricted to the verified site owner.' });
     return null;
   }
   return user;
@@ -905,7 +870,7 @@ async function startServer() {
       return;
     }
 
-    const isAdmin = isServerAdmin(user);
+    const isAdmin = user.emailVerified && user.email === DESIGNATED_ADMIN_EMAIL;
     if (!isAdmin) {
       const store = readStore();
       const ent = formatEntitlementResponse(user.uid, store);
@@ -1070,89 +1035,6 @@ async function startServer() {
       orders: paidOrders.slice(0, 100),
       storageStats,
     });
-  });
-
-  // =========================================================================
-  // CO-ADMIN MANAGEMENT ROUTES (Strictly Primary Owner Only)
-  // =========================================================================
-
-  app.get('/api/admin/co-admins', async (req, res) => {
-    const owner = await requireOwnerUser(req, res);
-    if (!owner) return;
-
-    const store = readStore();
-    const coAdmins = Object.values(store.coAdmins).sort((a, b) =>
-      (b.createdAt || '').localeCompare(a.createdAt || ''),
-    );
-    res.json({
-      ownerEmail: DESIGNATED_ADMIN_EMAIL,
-      coAdmins,
-    });
-  });
-
-  app.post('/api/admin/co-admins', async (req, res) => {
-    const owner = await requireOwnerUser(req, res);
-    if (!owner) return;
-
-    const body = req.body as { uid?: unknown; email?: unknown; displayName?: unknown };
-    const uid = typeof body?.uid === 'string' ? body.uid.trim() : '';
-    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const displayName =
-      typeof body?.displayName === 'string' ? body.displayName.trim().slice(0, 80) : '';
-
-    if (!uid || !SAFE_ID_RE.test(uid)) {
-      res.status(400).json({ error: 'Please provide a valid Firebase User UID.' });
-      return;
-    }
-    if (!email || email.length > 254 || !ADMIN_EMAIL_RE.test(email)) {
-      res.status(400).json({ error: 'Please provide a valid email address for the admin.' });
-      return;
-    }
-    if (email === DESIGNATED_ADMIN_EMAIL || uid === owner.uid) {
-      res.status(400).json({ error: 'The primary site owner already has full admin access.' });
-      return;
-    }
-
-    const store = readStore();
-    const existing = store.coAdmins[uid];
-    const record: CoAdminRecord = {
-      uid,
-      email,
-      displayName: displayName || existing?.displayName || email.split('@')[0] || 'Admin',
-      addedBy: owner.email,
-      createdAt: existing?.createdAt || new Date().toISOString(),
-    };
-    store.coAdmins[uid] = record;
-    writeStore(store);
-
-    const coAdmins = Object.values(store.coAdmins).sort((a, b) =>
-      (b.createdAt || '').localeCompare(a.createdAt || ''),
-    );
-    res.status(201).json({ coAdmin: record, coAdmins });
-  });
-
-  app.delete('/api/admin/co-admins/:uid', async (req, res) => {
-    const owner = await requireOwnerUser(req, res);
-    if (!owner) return;
-
-    const uid = typeof req.params.uid === 'string' ? req.params.uid.trim() : '';
-    if (!uid || !SAFE_ID_RE.test(uid)) {
-      res.status(400).json({ error: 'Invalid admin UID.' });
-      return;
-    }
-    if (uid === owner.uid) {
-      res.status(400).json({ error: 'The primary site owner cannot be removed.' });
-      return;
-    }
-
-    const store = readStore();
-    delete store.coAdmins[uid];
-    writeStore(store);
-
-    const coAdmins = Object.values(store.coAdmins).sort((a, b) =>
-      (b.createdAt || '').localeCompare(a.createdAt || ''),
-    );
-    res.json({ ok: true, removedUid: uid, coAdmins });
   });
 
   app.post('/api/admin/subscriptions/grant', async (req, res) => {

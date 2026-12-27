@@ -50,7 +50,7 @@ export function UpcomingRemindersRail({
               <div className="relative h-auto w-24 shrink-0 overflow-hidden bg-[#140606] sm:w-28">
                 <img
                   src={rem.posterUrl}
-                  alt={rem.title}
+                  alt={`${rem.title} upcoming movie poster`}
                   loading="lazy"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
