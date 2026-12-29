@@ -39,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
   const profileEnsuredUidRef = useRef<string | null>(null);
+  const lastAuthUidRef = useRef<string | null | undefined>(undefined);
 
   const checkAdminRole = useCallback(async (currentUser: User | null): Promise<boolean> => {
     if (!currentUser) {
@@ -141,8 +142,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      const nextUid = nextUser?.uid ?? null;
       if (!nextUser) {
         profileEnsuredUidRef.current = null;
+      }
+      if (lastAuthUidRef.current !== nextUid) {
+        lastAuthUidRef.current = nextUid;
+        setAdminChecked(false);
       }
       setUser(nextUser);
       setAuthReady(true);

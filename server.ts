@@ -541,6 +541,7 @@ async function startServer() {
   app.set('trust proxy', 1);
 
   // Raw body routes must be registered BEFORE express.json()
+  app.use('/api/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use('/api/payments/fam-webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use(
@@ -1687,14 +1688,14 @@ async function startServer() {
       amountInr = plan.priceInr;
     }
 
-    let appBase = '';
+    const PRODUCTION_SITE_URL = 'https://www.trendcalldoom.bond';
+    let appBase = PRODUCTION_SITE_URL;
     if (process.env.APP_URL && /^https:\/\//i.test(process.env.APP_URL.trim())) {
       appBase = process.env.APP_URL.trim().replace(/\/+$/, '');
     } else {
-      const proto = req.protocol === 'https' ? 'https' : 'http';
       const host = String(req.get('host') || '').trim();
-      if (host && /^[a-zA-Z0-9.:-]+$/.test(host)) {
-        appBase = `${proto}://${host}`;
+      if (host && /^[a-zA-Z0-9.:-]+$/.test(host) && !/^localhost|^127\./i.test(host)) {
+        appBase = `https://${host}`;
       }
     }
 
@@ -1702,13 +1703,13 @@ async function startServer() {
     if (webhookUrlOverride && /^https:\/\//i.test(webhookUrlOverride)) {
       webhookUrl = webhookUrlOverride;
     } else if (appBase && /^https:\/\//i.test(appBase)) {
-      webhookUrl = `${appBase}/api/payments/fam-webhook`;
+      webhookUrl = `${appBase}/api/webhook`;
     }
 
     const redirectUrl =
       appBase && /^https:\/\//i.test(appBase)
         ? `${appBase}${safeReturnPath || '/premium'}?tcd_payment=return`
-        : undefined;
+        : `${PRODUCTION_SITE_URL}${safeReturnPath || '/premium'}?tcd_payment=return`;
 
     try {
       const fgPayload: Record<string, unknown> = {
@@ -2011,6 +2012,7 @@ async function startServer() {
     }
   };
 
+  app.post('/api/webhook', handleFamGatewayWebhook);
   app.post('/api/payments/fam-webhook', handleFamGatewayWebhook);
   app.post('/api/payments/webhook', handleFamGatewayWebhook);
 

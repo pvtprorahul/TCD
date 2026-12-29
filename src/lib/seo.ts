@@ -13,7 +13,7 @@ export interface SeoPayload {
 }
 
 export const DEFAULT_HOME_SEO: SeoPayload = {
-  title: 'TRENDCALLDOOM (TCD) — Watch HD Movies, Web Series, TV Shows & Upcoming Trailers Online',
+  title: 'TRENDCALLDOOM — TCD Streaming',
   description:
     'Stream the latest Bollywood, Hollywood Hindi dubbed, South Indian movies, web series, TV shows, anime, and upcoming movie trailers in HD & 4K on TRENDCALLDOOM (TCD).',
   canonicalPath: '/',

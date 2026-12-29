@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="TRENDCALLDOOM TCD">
+  <rect width="96" height="96" rx="18" fill="#000000" />
+  <g transform="skewX(-8) translate(10, 0)">
+    <!-- T -->
+    <rect x="4" y="26" width="23" height="9" fill="#C81D1A" />
+    <rect x="11" y="34" width="9" height="36" fill="#C81D1A" />
+    <!-- C -->
+    <path d="M52 26H39c-5.5 0-9.5 4-9.5 9.5v25c0 5.5 4 9.5 9.5 9.5h13v-9.5H40.5c-1.4 0-2-0.8-2-2.2V37.7c0-1.4 0.6-2.2 2-2.2H52V26z" fill="#C81D1A" />
+    <!-- D with white play triangle -->
+    <path d="M56 26h14.5c8.6 0 14.5 6 14.5 15v14c0 9-5.9 15-14.5 15H56v-9.5h13.5c3.6 0 6-2.2 6-6.2V41.7c0-4-2.4-6.2-6-6.2H56V26z" fill="#C81D1A" />
+    <polygon points="58,36 74,48 58,60" fill="#FFFFFF" />
+  </g>
+</svg>

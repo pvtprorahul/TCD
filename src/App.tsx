@@ -53,7 +53,7 @@ function readRoute(): {
   filter?: StreamingFilter;
 } {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/admin') {
+  if (path === '/admin' || path.startsWith('/admin/')) {
     return { mode: 'admin', movieId: null };
   }
   if (path === '/premium') {
