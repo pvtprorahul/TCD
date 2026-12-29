@@ -48,6 +48,7 @@ import {
 import { db, getFriendlyAuthError, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   adminGrantSubscription,
+  ApiError,
   deleteUploadedMedia,
   fetchAdminOverview,
   formatBytes,
@@ -231,6 +232,9 @@ export function AdminConsole({ onExit, onCatalogMutated, onNotify }: AdminConsol
       const data = await fetchAdminOverview(user);
       setOverview(data);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return;
+      }
       onNotify('error', err instanceof Error ? err.message : 'Unable to load payment stats.');
     } finally {
       setLoadingOverview(false);

@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { ApiError, parseJsonResponse, readJsonOrThrow } from './http';
 import type { CheckoutItemId, SubscriptionPlan } from './plans';
 
 export interface PaymentConfigResponse {
@@ -106,10 +107,7 @@ export function clearPendingOrder(): void {
 
 export async function fetchPaymentConfig(): Promise<PaymentConfigResponse> {
   const res = await fetch('/api/payments/config');
-  if (!res.ok) {
-    throw new Error('Unable to load payment configuration.');
-  }
-  return (await res.json()) as PaymentConfigResponse;
+  return readJsonOrThrow<PaymentConfigResponse>(res, 'Unable to load payment configuration.');
 }
 
 export async function fetchUserEntitlements(user: User): Promise<UserEntitlements> {
@@ -117,10 +115,7 @@ export async function fetchUserEntitlements(user: User): Promise<UserEntitlement
   const res = await fetch('/api/payments/entitlements', {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) {
-    throw new Error('Unable to load subscription status.');
-  }
-  return (await res.json()) as UserEntitlements;
+  return readJsonOrThrow<UserEntitlements>(res, 'Unable to load subscription status.');
 }
 
 export async function createPaymentOrder(
@@ -139,12 +134,15 @@ export async function createPaymentOrder(
     body: JSON.stringify({ itemId, movieId, returnPath }),
   });
 
-  const data = (await res.json()) as FamGatewayOrder & { error?: string; configured?: boolean };
-  if (!res.ok) {
+  const parsed = await parseJsonResponse<
+    FamGatewayOrder & { error?: string; configured?: boolean }
+  >(res, 'Could not start UPI checkout right now.');
+  const data = parsed.data;
+  if (!res.ok || !parsed.isJson || !data) {
     return {
       ok: false,
-      configured: data.configured,
-      error: data.error || 'Could not start UPI checkout right now.',
+      configured: data?.configured,
+      error: parsed.errorMessage || 'Could not start UPI checkout right now.',
     };
   }
   return { ok: true, order: data };
@@ -158,9 +156,16 @@ export async function checkPaymentOrderStatus(
   const res = await fetch(`/api/payments/order-status/${encodeURIComponent(orderId)}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const data = (await res.json()) as OrderStatusResponse;
-  if (!res.ok && res.status !== 409) {
-    throw new Error(data.error || 'Unable to verify payment status right now.');
+  const parsed = await parseJsonResponse<OrderStatusResponse>(
+    res,
+    'Unable to verify payment status right now.',
+  );
+  if ((!res.ok && res.status !== 409) || !parsed.isJson || !parsed.data) {
+    throw new ApiError(
+      parsed.errorMessage || 'Unable to verify payment status right now.',
+      res.status,
+      parsed.isJson,
+    );
   }
-  return data;
+  return parsed.data;
 }

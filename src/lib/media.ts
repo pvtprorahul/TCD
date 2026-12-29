@@ -1,5 +1,8 @@
 import type { User } from 'firebase/auth';
+import { ApiError, parseJsonResponse, readJsonOrThrow } from './http';
 import type { AccessTier } from './types';
+
+export { ApiError };
 
 export type MediaUploadKind = 'video' | 'trailer' | 'poster' | 'banner';
 
@@ -99,14 +102,19 @@ export async function uploadMediaFile({
     signal,
   });
 
-  const initData = (await initRes.json().catch(() => ({}))) as {
+  const initParsed = await parseJsonResponse<{
     uploadId?: string;
     chunkSizeBytes?: number;
     totalChunks?: number;
     error?: string;
-  };
-  if (!initRes.ok || !initData.uploadId || !initData.chunkSizeBytes) {
-    throw new Error(initData.error || 'Could not start upload session.');
+  }>(initRes, 'Could not start upload session.');
+  const initData = initParsed.data;
+  if (!initRes.ok || !initData?.uploadId || !initData?.chunkSizeBytes) {
+    throw new ApiError(
+      initParsed.errorMessage || 'Could not start upload session.',
+      initRes.status,
+      initParsed.isJson,
+    );
   }
 
   const uploadId = initData.uploadId;
@@ -156,8 +164,15 @@ export async function uploadMediaFile({
             },
           );
           if (!res.ok) {
-            const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-            throw new Error(errBody.error || `Chunk ${i + 1} upload failed.`);
+            const errParsed = await parseJsonResponse<{ error?: string }>(
+              res,
+              `Chunk ${i + 1} upload failed.`,
+            );
+            throw new ApiError(
+              errParsed.errorMessage || `Chunk ${i + 1} upload failed.`,
+              res.status,
+              errParsed.isJson,
+            );
           }
           sent = true;
         } catch (err) {
@@ -185,11 +200,17 @@ export async function uploadMediaFile({
         signal,
       },
     );
-    const doneData = (await completeRes.json().catch(() => ({}))) as UploadCompleteResult & {
-      error?: string;
-    };
-    if (!completeRes.ok || !doneData.fileId) {
-      throw new Error(doneData.error || 'Could not finalize uploaded file.');
+    const doneParsed = await parseJsonResponse<UploadCompleteResult & { error?: string }>(
+      completeRes,
+      'Could not finalize uploaded file.',
+    );
+    const doneData = doneParsed.data;
+    if (!completeRes.ok || !doneData?.fileId) {
+      throw new ApiError(
+        doneParsed.errorMessage || 'Could not finalize uploaded file.',
+        completeRes.status,
+        doneParsed.isJson,
+      );
     }
 
     onProgress?.({
@@ -234,14 +255,18 @@ export async function syncUploadedMediaMeta(
 
 export async function deleteUploadedMedia(user: User, fileIdOrUrl: string): Promise<void> {
   if (!fileIdOrUrl) return;
-  // External Cloudflare R2 / HTTPS URLs are managed in the user's R2 bucket
-  if (/^https:\/\//i.test(fileIdOrUrl)) return;
+  // Skip external HTTPS URLs (e.g. Cloudflare R2) and bundled static asset paths
+  if (/^https?:\/\//i.test(fileIdOrUrl)) return;
+  const extracted = extractMediaFileId(fileIdOrUrl);
+  const fileId =
+    extracted || (/^(vid|trl|img)_[a-zA-Z0-9_-]+$/.test(fileIdOrUrl) ? fileIdOrUrl : null);
+  if (!fileId) return;
   const token = await user.getIdToken();
-  await fetch(`/api/media/${encodeURIComponent(fileIdOrUrl)}`, {
+  await fetch(`/api/media/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   }).catch(() => {
-    // ignore missing legacy file
+    // ignore missing legacy file or unavailable endpoint
   });
 }
 
@@ -267,19 +292,24 @@ export async function requestStreamToken(
     headers,
     body: JSON.stringify({ fileId }),
   });
-  const data = (await res.json().catch(() => ({}))) as {
+  const parsed = await parseJsonResponse<{
     streamUrl?: string;
     mimeType?: string;
     code?: string;
     error?: string;
-  };
+  }>(res, 'Unable to start video playback right now.');
+  const data = parsed.data ?? {};
   if (res.status === 404 || data.code === 'MEDIA_UNAVAILABLE') {
     throw new StreamUnavailableError(
-      data.error || 'This video is temporarily unavailable right now.',
+      parsed.errorMessage || data.error || 'This video is temporarily unavailable right now.',
     );
   }
   if (!res.ok || !data.streamUrl) {
-    throw new Error(data.error || 'Unable to start video playback right now.');
+    throw new ApiError(
+      parsed.errorMessage || 'Unable to start video playback right now.',
+      res.status,
+      parsed.isJson,
+    );
   }
   return { streamUrl: data.streamUrl, mimeType: data.mimeType || 'video/mp4' };
 }
@@ -289,11 +319,7 @@ export async function fetchAdminOverview(user: User): Promise<AdminOverviewRespo
   const res = await fetch('/api/admin/overview', {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const data = (await res.json()) as AdminOverviewResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Unable to load admin overview.');
-  }
-  return data;
+  return readJsonOrThrow<AdminOverviewResponse>(res, 'Unable to load admin overview.');
 }
 
 export async function adminGrantSubscription(
@@ -310,8 +336,15 @@ export async function adminGrantSubscription(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error || 'Could not update subscription.');
+    const parsed = await parseJsonResponse<{ error?: string }>(
+      res,
+      'Could not update subscription.',
+    );
+    throw new ApiError(
+      parsed.errorMessage || 'Could not update subscription.',
+      res.status,
+      parsed.isJson,
+    );
   }
 }
 

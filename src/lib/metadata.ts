@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { ApiError, parseJsonResponse, readJsonOrThrow } from './http';
 import type { MediaCategory } from './types';
 
 export interface MetadataStatus {
@@ -50,10 +51,7 @@ async function getAuthHeaders(user: User): Promise<Record<string, string>> {
 export async function fetchMetadataStatus(user: User): Promise<MetadataStatus> {
   const headers = await getAuthHeaders(user);
   const res = await fetch('/api/metadata/status', { headers });
-  if (!res.ok) {
-    throw new Error('Unable to check movie database status.');
-  }
-  return (await res.json()) as MetadataStatus;
+  return readJsonOrThrow<MetadataStatus>(res, 'Unable to check movie database status.');
 }
 
 export async function searchMovieMetadata(
@@ -62,13 +60,14 @@ export async function searchMovieMetadata(
 ): Promise<{ results: MetadataSearchResult[]; status: MetadataStatus }> {
   const headers = await getAuthHeaders(user);
   const res = await fetch(`/api/metadata/search?q=${encodeURIComponent(query.trim())}`, { headers });
-  const data = (await res.json().catch(() => ({}))) as {
+  const parsed = await parseJsonResponse<{
     error?: string;
     results?: MetadataSearchResult[];
     status?: MetadataStatus;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Movie lookup failed.');
+  }>(res, 'Movie lookup failed.');
+  const data = parsed.data ?? {};
+  if (!res.ok || !parsed.isJson) {
+    throw new ApiError(parsed.errorMessage || 'Movie lookup failed.', res.status, parsed.isJson);
   }
   return {
     results: data.results ?? [],
@@ -87,11 +86,7 @@ export async function fetchMovieMetadataDetails(
     mediaType: item.mediaType,
   });
   const res = await fetch(`/api/metadata/details?${params.toString()}`, { headers });
-  const data = (await res.json().catch(() => ({}))) as MetadataDetails & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Unable to load movie details.');
-  }
-  return data;
+  return readJsonOrThrow<MetadataDetails>(res, 'Unable to load movie details.');
 }
 
 /**
@@ -123,10 +118,14 @@ export async function fetchFallbackPoster(input: {
   const req = fetch(`/api/metadata/poster?${params.toString()}`)
     .then(async (res) => {
       if (!res.ok) return { posterUrl: null, backdropUrl: null };
-      const data = (await res.json()) as { posterUrl?: string | null; backdropUrl?: string | null };
+      const parsed = await parseJsonResponse<{
+        posterUrl?: string | null;
+        backdropUrl?: string | null;
+      }>(res);
+      const data = parsed.data;
       return {
-        posterUrl: typeof data.posterUrl === 'string' ? data.posterUrl : null,
-        backdropUrl: typeof data.backdropUrl === 'string' ? data.backdropUrl : null,
+        posterUrl: typeof data?.posterUrl === 'string' ? data.posterUrl : null,
+        backdropUrl: typeof data?.backdropUrl === 'string' ? data.backdropUrl : null,
       };
     })
     .catch(() => ({ posterUrl: null, backdropUrl: null }))

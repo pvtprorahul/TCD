@@ -2028,6 +2028,35 @@ async function startServer() {
   }, 30 * 60 * 1000);
   cleanupInterval.unref();
 
+  // Ensure any unmatched /api/* route returns JSON in both dev and production
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      ok: false,
+      error: 'API route not found.',
+      path: req.originalUrl,
+    });
+  });
+
+  // Ensure malformed JSON or unexpected errors under /api/* return JSON (never HTML)
+  app.use((err: unknown, req: Request, res: Response, next: express.NextFunction) => {
+    if (req.originalUrl.startsWith('/api')) {
+      const status =
+        typeof (err as { status?: unknown })?.status === 'number'
+          ? (err as { status: number }).status
+          : 500;
+      const message =
+        status === 400
+          ? 'Invalid JSON request body.'
+          : 'Internal server error.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        ok: false,
+        error: message,
+      });
+      return;
+    }
+    next(err);
+  });
+
   // Vite dev middleware or production static build
   if (!IS_PROD) {
     const vite = await createViteServer({
@@ -2039,8 +2068,8 @@ async function startServer() {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (req, res) => {
-      if (req.path.startsWith('/api/')) {
-        res.status(404).json({ error: 'API route not found' });
+      if (req.path.startsWith('/api/') || req.path === '/api') {
+        res.status(404).json({ ok: false, error: 'API route not found.' });
         return;
       }
       res.sendFile(path.resolve(distDir, 'index.html'));
